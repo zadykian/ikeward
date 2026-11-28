@@ -30,7 +30,7 @@ func TestLayouts(t *testing.T) {
 // install on macOS writes its record, and the settings, under /var/db/ikeward, and none under
 // /var/lib/ikeward.
 func TestInstallOnMacOS(t *testing.T) {
-	f := newFakeFiles()
+	f := brewed()
 	s := onHome(f, newFakeRunner(Packages...), &bytes.Buffer{})
 	s.OS = files.MacOS
 	if _, err := s.Install(t.Context(), newProfile(t, "client"), settings); err != nil {

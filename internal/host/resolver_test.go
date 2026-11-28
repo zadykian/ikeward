@@ -119,3 +119,36 @@ func TestResolverFilesErrors(t *testing.T) {
 		t.Errorf("Read: %v, want %s", err, want)
 	}
 }
+
+// Sends says whether a domain's file names the resolver, and whether ikeward wrote it, as status
+// reads them. No file is neither, and no error.
+func TestResolverFilesSends(t *testing.T) {
+	dir := t.TempDir()
+	files := ResolverFiles{Files: Root(dir)}
+	if _, err := files.Set("example.test", resolver); err != nil {
+		t.Fatal(err)
+	}
+	theirs := filepath.Join(dir, ResolverDir, "other.test")
+	if err := os.WriteFile(theirs, []byte("nameserver 192.0.2.53\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		domain      string
+		dns         netip.Addr
+		sends, ours bool
+	}{
+		{"example.test", resolver, true, true},
+		{"example.test", another, false, true},
+		{"other.test", resolver, true, false},
+		{"none.test", resolver, false, false},
+	} {
+		sends, ours, err := files.Sends(test.domain, test.dns)
+		if sends != test.sends || ours != test.ours || err != nil {
+			t.Errorf("Sends(%s, %s) = %v, %v, %v; want %v, %v", test.domain, test.dns, sends,
+				ours, err, test.sends, test.ours)
+		}
+	}
+	if _, _, err := files.Sends("..", resolver); err == nil {
+		t.Error("Sends takes .. as a domain")
+	}
+}

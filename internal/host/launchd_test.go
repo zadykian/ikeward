@@ -33,12 +33,13 @@ type fakeAnswerer struct{ err error }
 
 func (f fakeAnswerer) Answers(context.Context) error { return f.err }
 
-// The label of ikeward's job, and the commands of it that Launchd runs.
+// The label of ikeward's job, and the commands of it that Launchd runs. They name launchctl by its
+// path, as the PATH of the user whose sudo runs ikeward may hold another.
 const (
 	jobLabel     = "com.github.zadykian.ikeward"
-	printJob     = "launchctl print system/" + jobLabel
-	bootstrapJob = "launchctl bootstrap system /etc/ikeward/charon.plist"
-	bootoutJob   = "launchctl bootout system/" + jobLabel
+	printJob     = "/bin/launchctl print system/" + jobLabel
+	bootstrapJob = "/bin/launchctl bootstrap system /etc/ikeward/charon.plist"
+	bootoutJob   = "/bin/launchctl bootout system/" + jobLabel
 )
 
 // Bootstrap loads the plist's job into the system domain, and Bootout removes the job where the

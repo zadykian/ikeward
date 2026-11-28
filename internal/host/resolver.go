@@ -55,6 +55,16 @@ func (r ResolverFiles) Read(domain string) (ResolverFile, error) {
 	return parseResolver(data), nil
 }
 
+// Sends is whether domain's file sends its lookups to dns, whoever wrote it, and whether ikeward
+// did. No file is neither. status reads them.
+func (r ResolverFiles) Sends(domain string, dns netip.Addr) (sends, ours bool, err error) {
+	f, err := r.Read(domain)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, false, nil
+	}
+	return f.Names(dns), f.Ours, err
+}
+
 // Set writes domain's file, mode 0644, which sends its lookups to dns alone, and returns true. It
 // leaves a file that ikeward did not write unchanged, and returns false.
 func (r ResolverFiles) Set(domain string, dns netip.Addr) (bool, error) {

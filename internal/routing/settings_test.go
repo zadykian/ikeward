@@ -35,3 +35,21 @@ func TestReadSettings(t *testing.T) {
 		}
 	}
 }
+
+// ReadMacOSSettings reads files.MacOSSettings, macOS's, and fails as ReadSettings does, naming it.
+func TestReadMacOSSettings(t *testing.T) {
+	want, err := ReadSettings(installed(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadMacOSSettings(&fakeFiles{files: map[string]string{files.MacOSSettings: settings}})
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("ReadMacOSSettings = %+v, %v; want %+v", got, err, want)
+	}
+	got, err = ReadMacOSSettings(installed(""))
+	missing := "cannot read " + files.MacOSSettings + ", which install writes: file does not exist"
+	if !errors.Is(err, ErrMacOSSettings) || err.Error() != missing ||
+		!reflect.DeepEqual(got, files.Settings{}) {
+		t.Errorf("ReadMacOSSettings = %+v, %v; want %q", got, err, missing)
+	}
+}

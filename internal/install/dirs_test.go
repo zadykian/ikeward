@@ -120,9 +120,9 @@ func TestLinuxHasNoDirs(t *testing.T) {
 
 // install makes macOS's directories before it writes a file, the journal included, so that a
 // file's mode never sets a directory's. A second run makes none, and uninstall removes both,
-// with every file in them and no other.
+// with every file in them and no other: Homebrew's charon stays.
 func TestInstallMakesDirsFirst(t *testing.T) {
-	f := newFakeFiles()
+	f := brewed()
 	s := onHome(f, newFakeRunner(Packages...), &bytes.Buffer{})
 	s.OS = files.MacOS
 	p := newProfile(t, "client")
@@ -149,7 +149,7 @@ func TestInstallMakesDirsFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkLines(t, "the directories removed", f.unmade, []string{"/etc/ikeward", "/var/db/ikeward"})
-	checkLines(t, "the files left", f.paths(), []string{"/etc/other.conf"})
+	checkLines(t, "the files left", f.paths(), []string{"/etc/other.conf", files.MacOSCharon})
 }
 
 // Where macOS has no record, uninstall still removes the directories, and a dry run says so.

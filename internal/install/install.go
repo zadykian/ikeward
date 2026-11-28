@@ -5,7 +5,8 @@
 // networkd and strongSwan take them up, ikeward's routing before strongSwan, in the steps due
 // alone. Uninstall removes install's files again, the rules, files.Table's routes, the NAT table
 // and files.Link. Both reach the system through Files, Runner, Tables and Network, and install
-// reads Charon too. With DryRun, they print what they would change, and change nothing.
+// reads Charon too. With DryRun, they print what they would change, and change nothing. On macOS,
+// install needs Homebrew's strongSwan, installs no package and takes no step: it writes the files.
 package install
 
 import (
@@ -112,6 +113,14 @@ type Cert struct {
 	CA, Key bool
 }
 
+// Running is the VPN that runs as install writes, which takes up the files that changed: on
+// macOS, that of ikeward on.
+type Running interface {
+	// TakeUp takes up changed, the paths install wrote or removed, and settings. A dry run says
+	// what it would do.
+	TakeUp(ctx context.Context, changed []string, settings files.Settings, dryRun bool) error
+}
+
 // System is what install and uninstall change.
 type System struct {
 	Files   Files
@@ -119,6 +128,8 @@ type System struct {
 	Tables  Tables
 	Network Network
 	Charon  Charon
+	// Running is the VPN where it runs as install writes, or nil, as on Linux, where take does.
+	Running Running
 	// OS is the system, whose files and records install makes and uninstall removes.
 	OS files.OS
 	// Out is where they say what they do.
@@ -160,6 +171,9 @@ func (s System) Install(ctx context.Context, p *profile.Profile, settings files.
 	for _, line := range p.Summary() {
 		out.printf("  %s\n", line)
 	}
+	if err := s.needStrongSwan(); err != nil {
+		return false, err
+	}
 	missing := s.missing()
 	if len(missing) > 0 {
 		if err := s.installPackages(out, missing); err != nil {
@@ -195,17 +209,28 @@ func (s System) Install(ctx context.Context, p *profile.Profile, settings files.
 	if err := s.take(out, plan); err != nil {
 		return changed, err
 	}
+	if err := s.takeUp(ctx, u.changed(), settings); err != nil {
+		return changed, err
+	}
 	if err := s.ended(owed, plan); err != nil {
 		return changed, err
 	}
 	return changed, out.err
 }
 
-// missing returns the packages of Packages that dpkg has not installed; one that dpkg-query does
-// not know is missing too.
+// takeUp hands Running, where there is one, changed and settings.
+func (s System) takeUp(ctx context.Context, changed []string, settings files.Settings) error {
+	if s.Running == nil {
+		return nil
+	}
+	return s.Running.TakeUp(ctx, changed, settings, s.DryRun)
+}
+
+// missing returns the packages of the system's that dpkg has not installed; one that dpkg-query
+// does not know is missing too. Linux's are Packages, and macOS has none.
 func (s System) missing() []string {
 	var missing []string
-	for _, name := range Packages {
+	for _, name := range s.layout().packages {
 		state, err := s.Runner.Run("dpkg-query", "--show", "--showformat=${db:Status-Status}",
 			name)
 		if err != nil || state != "installed" {

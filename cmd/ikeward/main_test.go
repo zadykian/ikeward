@@ -130,7 +130,8 @@ func mistakeFaults(args []string, want string) []string {
 	return faults
 }
 
-// Each error has its exit status, and main prints each but a changedError, which is no failure.
+// Each error has its exit status, and main prints each but a changedError and an offError, which
+// are no failures.
 func TestExitStatus(t *testing.T) {
 	for _, test := range []struct {
 		err     error
@@ -142,6 +143,7 @@ func TestExitStatus(t *testing.T) {
 			"ikeward: mistaken (see ikeward --help)\n"},
 		{watchdogError{errors.New("cannot restart")}, 3, "ikeward: cannot restart\n"},
 		{changedError{}, 4, ""},
+		{offError{}, 5, ""},
 	} {
 		if got := exitStatus(test.err); got != test.status {
 			t.Errorf("%v: exit status %d, want %d", test.err, got, test.status)

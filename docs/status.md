@@ -34,7 +34,9 @@ to install ikeward and run its commands.
 The `resolver`, `DNS` and `floor` checks read `install`'s values from
 `/var/lib/ikeward/settings`, which `install` writes. Without the file, each fails, and says why.
 
-It exits 0 when every check passes, and 1 otherwise.
+It exits 0 when every check passes, and 1 otherwise. On macOS, `status` first tells whether the VPN
+is on, off or neither, and checks it where it's on, as `ikeward status --help` says there. It exits
+5 where the VPN is off, and 1 where it's neither, with what to run.
 
 ## The remote network's names while the tunnel is down
 

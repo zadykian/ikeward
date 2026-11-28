@@ -14,7 +14,7 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
 ## Layout
 
 - `cmd/ikeward`: the command line, a file per command with its help text, `install`'s flags in
-  `flags_linux.go`, and `main`. `install` refuses a `--floor` that `routing.Refusal` refuses with
+  `flags.go`, and `main`. `install` refuses a `--floor` that `routing.Refusal` refuses with
   the VPN server's address as `install` finds it: the profile's, or what the system's resolver gives
   for its name.
 - `internal/...`: the rest, a package per concern, each reaching the system through small
@@ -70,7 +70,8 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
   The floor check reads table 220 through netlink, wants a floor for each range `routing.Floors`
   names, and lists those `routing.Learned` records. Last, the NAT check reads `ip ikeward`, and its
   counter, and says what a forwarded network loses only on a `routing.Missing`. Tests fake `Tunnel`,
-  `Network`, `Resolver`, `Runner`, `Files` and `NAT`.
+  `Network`, `Resolver`, `Runner`, `Files` and `NAT`. On macOS, `MacOS.Check` tells on, off or
+  neither first, as [macos.md](.claude/rules/macos.md) says.
 - `internal/watchdog`: `watchdog`, status's checks. Where the rule, floor or NAT check fails, it
   makes that part again as `routing` does, logs it and checks again; where the kernel refuses, it
   goes on, then fails itself. Where a check fails that a restart can mend, it runs
@@ -88,7 +89,11 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
   `down-client`, the route goes, unless VICI, asked with `noblock` for 3 s at most, lists another SA
   of the connection up that grants the range. The floor stays. As systemd stops or restarts
   `strongswan.service` (`ActiveState` `deactivating`), charon no longer answers VICI, and the route
-  goes without asking. Tests fake `Route`, `Files`, `status.Tunnel` and `Runner`.
+  goes without asking. Tests fake `Route`, `Files`, `status.Tunnel` and `Runner`. On macOS, it
+  routes a grant inside a floor alone, as [macos.md](.claude/rules/macos.md) says.
+- `internal/onoff`: `on` and `off` on macOS, which start and stop charon as launchd's job, and set
+  and remove the floors and the names' files that its record names
+  ([macos.md](.claude/rules/macos.md#on-and-off)).
 - `internal/host`: the live system behind those interfaces. That's files under a root directory,
   commands, the terminal, the clock, strongSwan's VICI socket, a DNS client bound to a link, the
   system's resolver, netlink and nftables. Its tests run a fake charon on a socket in a temporary
@@ -187,7 +192,8 @@ Each rule links where its reason lives: a docs page, a comment or a CI job.
 - Only `main` exits: every error carries up to it ([main.go](cmd/ikeward/main.go),
   [the watchdog](docs/status.md#the-watchdog)). A mistake on the command line exits 2, a
   failure of the watchdog's own 3, which its service, unlike 1, counts as a failure; any other
-  error 1. A change that `install --exit-code` reports exits 4, and `main` prints nothing of it.
+  error 1. A change that `install --exit-code` reports exits 4, and `status` on macOS exits 5 where
+  the VPN is off. `main` prints nothing of either.
 - `CGO_ENABLED=0`, for linux/amd64 and linux/arm64, and darwin/arm64, which `make vet` and
   `make golangci-lint` check too (the [Makefile](Makefile)'s `build` and `vet`).
 - `make build`'s names, `ikeward-linux-ARCH` and `ikeward.sha256`, change only together with

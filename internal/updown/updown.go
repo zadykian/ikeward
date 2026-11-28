@@ -8,7 +8,8 @@
 // removes the routes too as the address the server assigned leaves the link. ikeward routing's
 // rules look the table up after the server's own networks. The package reaches the routes and
 // floors through Route, the record through Files, strongSwan through status.Tunnel, and systemd
-// through Runner, or off's mark on macOS through Stops. Unit tests replace each with a fake.
+// through Runner, or off's mark on macOS through Stops. Unit tests replace each with a fake. On
+// macOS, it routes a grant inside a floor of the settings alone, and makes no floor or record.
 package updown
 
 import (
@@ -76,6 +77,9 @@ type System struct {
 	// Stops says whether strongSwan stops where systemd does not run it: on macOS, off's mark,
 	// as host.Stop reads it.
 	Stops Stops
+	// MacOS has updown route a grant inside a floor of files.MacOSSettings alone, through the
+	// tunnel's utun, as macOS's one table needs. It then makes no floor and records nothing.
+	MacOS bool
 	// Env is the environment strongSwan runs updown in: os.Getenv on a live system.
 	Env func(key string) string
 	// Out is where it says what it did, which strongSwan logs.
@@ -103,6 +107,9 @@ func (s System) Run(ctx context.Context) error {
 		}
 		if why := routing.Refusal(dst, []netip.Addr{peer}); why != "" {
 			return s.refuse(verb, dst, peer, why)
+		}
+		if s.MacOS {
+			return s.macOS(ctx, verb, dst)
 		}
 		if verb == Up {
 			return s.learn(dst, peer)
@@ -153,7 +160,7 @@ func (s System) source() netip.Addr {
 // peer, so that ikeward routing passes over such a range too, where one is written by hand.
 func (s System) refuse(verb string, dst netip.Prefix, peer netip.Addr, why string) error {
 	var recordErr error
-	if verb == Up {
+	if verb == Up && !s.MacOS {
 		if _, err := routing.Learn(s.Files, peer, netip.Prefix{}); err != nil {
 			recordErr = fmt.Errorf("cannot record %s: %w", peer, err)
 		}
@@ -259,21 +266,17 @@ func (s System) keep(dst netip.Prefix, to netip.Addr) error {
 		err = s.Route.MoveRoute(dst, from, to)
 	}
 	if err != nil {
-		return fmt.Errorf("cannot route %s through %s in table %d: %w", dst, files.Link,
-			files.Table, err)
+		return fmt.Errorf("cannot route %s%s: %w", dst, s.in(), err)
 	}
-	return s.printf("Kept the route to %s through %s in table %d, as another SA grants it\n", dst,
-		files.Link, files.Table)
+	return s.printf("Kept the route to %s%s, as another SA grants it\n", dst, s.in())
 }
 
 // remove removes the route to dst, then says so, ended by why. dst's floor stays.
 func (s System) remove(dst netip.Prefix, why string) error {
 	if err := s.Route.RemoveRoute(dst, s.source()); err != nil {
-		return fmt.Errorf("cannot remove the route to %s through %s from table %d: %w", dst,
-			files.Link, files.Table, err)
+		return fmt.Errorf("cannot remove the route to %s%s: %w", dst, s.from(), err)
 	}
-	return s.printf("Removed the route to %s through %s from table %d%s\n", dst, files.Link,
-		files.Table, why)
+	return s.printf("Removed the route to %s%s%s\n", dst, s.from(), why)
 }
 
 // printf writes to Out.

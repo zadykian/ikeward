@@ -11,7 +11,7 @@ import (
 	"github.com/zadykian/ikeward/internal/routing"
 )
 
-// installLong is a variable, as it shows routing.MinBits.
+// installLong is install's help on Linux, a variable, as it shows routing.MinBits.
 var installLong = `Install the VPN from the client profile's files, with the remote network's
 values, as root:
 
@@ -97,6 +97,11 @@ a file, or took a step, or in a dry run would, and 0 where it changed nothing.
 Without it, install exits 0 where it succeeds. Either way, it exits 1 where it
 fails, and 2 for a mistake on the command line.`
 
+// installUse is install's usage on Linux.
+const installUse = "install --p12 FILE --sswan FILE [--mobileconfig FILE] --dns ADDR\n" +
+	"      --domain NAME... [--probe NAME] [--floor CIDR]... [--dry-run]\n" +
+	"      [--all-steps] [--exit-code]"
+
 // changesSettings is what install and uninstall do that calls for root.
 const changesSettings = "changes the system's settings"
 
@@ -111,12 +116,14 @@ type installFlags struct {
 // newInstall is ikeward install.
 func newInstall(sys system) *cobra.Command {
 	var f installFlags
+	use, long, floor := installUse, installLong, "from boot on, once for each"
+	if sys.os == files.MacOS {
+		use, long, floor = macOSInstallUse, macOSInstallLong, "while on, at least once"
+	}
 	command := &cobra.Command{
-		Use: "install --p12 FILE --sswan FILE [--mobileconfig FILE] --dns ADDR\n" +
-			"      --domain NAME... [--probe NAME] [--floor CIDR]... [--dry-run]\n" +
-			"      [--all-steps] [--exit-code]",
+		Use:                   use,
 		Short:                 "Install the VPN from the client profile",
-		Long:                  installLong,
+		Long:                  long,
 		Args:                  noArgs,
 		DisableFlagsInUseLine: true,
 		RunE: func(command *cobra.Command, _ []string) error {
@@ -138,7 +145,7 @@ func newInstall(sys system) *cobra.Command {
 	command.Flags().StringVar(&f.given.probe, "probe", "",
 		"a `NAME` the resolver answers (default the first --domain)")
 	command.Flags().StringArrayVar(&f.given.floors, "floor", nil,
-		"a `CIDR` kept off the uplink from boot on, once for each")
+		"a `CIDR` kept off the uplink "+floor)
 	command.Flags().BoolVar(&f.dryRun, "dry-run", false, "print the changes, and change nothing")
 	command.Flags().BoolVar(&f.allSteps, "all-steps", false, "take every step, due or not")
 	command.Flags().BoolVar(&f.exitCode, "exit-code", false,
@@ -152,7 +159,7 @@ func (s system) install(command *cobra.Command, f installFlags) (bool, error) {
 	if f.named.p12 == "" || f.named.sswan == "" {
 		return false, usageError{errors.New("install needs --p12 FILE and --sswan FILE"), command}
 	}
-	settings, err := f.given.settings()
+	settings, err := f.given.settings(s.os)
 	if err != nil {
 		return false, usageError{err, command}
 	}
@@ -176,10 +183,4 @@ func (s system) install(command *cobra.Command, f installFlags) (bool, error) {
 	in := s.installer(command, f.dryRun)
 	in.AllSteps = f.allSteps
 	return in.Install(command.Context(), p, settings)
-}
-
-// installer is install's and uninstall's view of sys, saying what they do on command's output.
-func (s system) installer(command *cobra.Command, dryRun bool) install.System {
-	return install.System{OS: files.Linux, Files: s.files, Runner: s.runner, Tables: s.nat,
-		Network: s.network, Charon: s.charon, Out: command.OutOrStdout(), DryRun: dryRun}
 }

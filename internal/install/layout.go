@@ -22,7 +22,8 @@ type dir struct {
 	mode fs.FileMode
 }
 
-// layout is where a system keeps install's records, and the directories ikeward owns.
+// layout is where a system keeps install's records, and the directories ikeward owns. It holds
+// the packages that install installs there, and the steps it takes.
 type layout struct {
 	// record and journal are Record and Journal, and pending is Pending: empty where the system
 	// has none.
@@ -31,18 +32,29 @@ type layout struct {
 	records []string
 	// dirs are the directories of ikeward's own, which uninstall removes with what they hold.
 	dirs []dir
+	// packages are those install has apt-get install where missing, and steps its steps.
+	packages []string
+	steps    []step
+	// strongSwan is the program of strongSwan's that install needs and cannot install, or empty.
+	strongSwan string
+	// systemd is whether systemd runs strongSwan and networkd makes the link, whose units,
+	// routing and link uninstall removes.
+	systemd bool
 }
 
 // layouts are the systems' layouts. Linux's directories are the system's, which uninstall leaves.
 var layouts = map[files.OS]layout{
 	files.Linux: {
 		record: Record, journal: Journal, pending: Pending,
-		records: []string{LastRestart, Journal, Pending, routing.Learned},
+		records:  []string{LastRestart, Journal, Pending, routing.Learned},
+		packages: Packages, steps: linuxSteps, systemd: true,
 	},
-	// The key lies under files.MacOSDir, and the records are root's alone.
+	// The key lies under files.MacOSDir, and the records are root's alone. install takes no
+	// step there: ikeward on starts charon.
 	files.MacOS: {
 		record: MacOSRecord, journal: MacOSJournal, records: []string{MacOSJournal},
-		dirs: []dir{{files.MacOSDir, 0o700}, {files.MacOSRecords, 0o700}},
+		dirs:       []dir{{files.MacOSDir, 0o700}, {files.MacOSRecords, 0o700}},
+		strongSwan: files.MacOSCharon,
 	},
 }
 

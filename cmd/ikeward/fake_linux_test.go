@@ -14,25 +14,9 @@ import (
 	"github.com/zadykian/ikeward/internal/files"
 	"github.com/zadykian/ikeward/internal/host"
 	"github.com/zadykian/ikeward/internal/install"
-	"github.com/zadykian/ikeward/internal/profile/profiletest"
 	"github.com/zadykian/ikeward/internal/routing"
 	"github.com/zadykian/ikeward/internal/status"
 )
-
-// fakeTerminal is a terminal on which the user types password, or standard input that is none.
-type fakeTerminal struct {
-	terminal bool
-	password string
-	err      error
-	reads    int
-}
-
-func (f *fakeTerminal) IsTerminal() bool { return f.terminal }
-
-func (f *fakeTerminal) ReadPassword() ([]byte, error) {
-	f.reads++
-	return []byte(f.password), f.err
-}
 
 // fakeRunner runs no command: it records each. dpkg-query reports every package installed, and
 // resolvectl prints resolved. systemctl show prints what units holds for a unit it names, and
@@ -229,21 +213,6 @@ func (k *fakeKernel) RemoveRoutes(int) (int, error) {
 	return n, nil
 }
 
-// fakeNames is the system's resolver. It gives profiletest.Server, the VPN server, the address
-// 198.51.100.10, unless down, and fails for any other name. It records each name asked.
-type fakeNames struct {
-	asked []string
-	down  bool
-}
-
-func (f *fakeNames) IPv4(_ context.Context, name string) ([]netip.Addr, error) {
-	f.asked = append(f.asked, name)
-	if name != profiletest.Server || f.down {
-		return nil, errors.New("lookup " + name + ": no such host")
-	}
-	return []netip.Addr{netip.MustParseAddr("198.51.100.10")}, nil
-}
-
 // fakeSystem is a system as root, whose files are under a temporary directory, root, and whose
 // standard input, not a terminal, holds stdin. ikeward runs as program, files.Binary unless set.
 type fakeSystem struct {
@@ -263,7 +232,7 @@ func newFakeSystem(t *testing.T, stdin string) *fakeSystem {
 	t.Helper()
 	f := &fakeSystem{root: t.TempDir(), kernel: newKernel()}
 	f.system = system{
-		stdin: strings.NewReader(stdin), stdout: &f.out, stderr: &f.errOut,
+		os: files.Linux, stdin: strings.NewReader(stdin), stdout: &f.out, stderr: &f.errOut,
 		terminal: &f.term, files: host.Root(f.root), runner: &f.ran, nat: &f.nat,
 		charon:  fakeCharon{host.Root(f.root)},
 		network: f.kernel, names: &f.names, euid: func() int { return f.uid },
