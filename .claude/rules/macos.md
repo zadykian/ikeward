@@ -21,10 +21,12 @@ what one system alone compiles from what both do.
 ## The files
 
 - A file that Linux alone compiles takes a `_linux.go` name, and its tests `_linux_test.go`. They
-  are `internal/host`'s netlink, nftables and `bindTo`, and `cmd/ikeward`'s commands. A file that
-  darwin alone compiles takes `_darwin.go`.
+  are `internal/host`'s netlink, nftables and `bindTo`, and `cmd/ikeward`'s commands but
+  `install`. A file that darwin alone compiles takes `_darwin.go`.
 - `cmd/ikeward` wires each system in `system_linux.go` and `system_darwin.go`: its `system`,
-  `live()` and `commands`. `root.go`, `main.go` and `main_test.go` are shared.
+  `live()`, `commands` and `installer`. darwin's `system` holds those of Linux's fields that macOS
+  has, so that the shared code reads either. `root.go`, `main.go`, `main_test.go`, `system.go`,
+  `install.go` and `flags.go` are shared.
 - Logic that needs no system call goes in a file with no build tag, tested on Linux with fakes. A
   `_darwin.go` file holds the calls that darwin alone compiles.
 - A name that one system's files alone use lives in that system's files: golangci-lint's `unused`

@@ -263,7 +263,7 @@ func newFakeSystem(t *testing.T, stdin string) *fakeSystem {
 	t.Helper()
 	f := &fakeSystem{root: t.TempDir(), kernel: newKernel()}
 	f.system = system{
-		stdin: strings.NewReader(stdin), stdout: &f.out, stderr: &f.errOut,
+		os: files.Linux, stdin: strings.NewReader(stdin), stdout: &f.out, stderr: &f.errOut,
 		terminal: &f.term, files: host.Root(f.root), runner: &f.ran, nat: &f.nat,
 		charon:  fakeCharon{host.Root(f.root)},
 		network: f.kernel, names: &f.names, euid: func() int { return f.uid },

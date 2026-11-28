@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -57,6 +58,10 @@ func readCapped(path string) ([]byte, error) {
 	}
 	return data, err
 }
+
+// minBits is the shortest prefix of a floor install takes, and of a range updown routes, as their
+// help shows it.
+var minBits = strconv.Itoa(routing.MinBits)
 
 // flags are install's flags that give the remote network's values.
 type flags struct {

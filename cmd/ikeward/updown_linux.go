@@ -1,17 +1,12 @@
 package main
 
 import (
-	"strconv"
-
 	"github.com/spf13/cobra"
 
 	"github.com/zadykian/ikeward/internal/files"
 	"github.com/zadykian/ikeward/internal/routing"
 	"github.com/zadykian/ikeward/internal/updown"
 )
-
-// minBits is the shortest prefix of a range updown routes, as updownLong shows it.
-var minBits = strconv.Itoa(routing.MinBits)
 
 // updownLong is a variable, as it shows the floors' metric and the shortest prefix from routing.
 var updownLong = `Route each range the VPN server grants through the tunnel, as root.

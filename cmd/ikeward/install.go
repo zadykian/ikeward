@@ -177,9 +177,3 @@ func (s system) install(command *cobra.Command, f installFlags) (bool, error) {
 	in.AllSteps = f.allSteps
 	return in.Install(command.Context(), p, settings)
 }
-
-// installer is install's and uninstall's view of sys, saying what they do on command's output.
-func (s system) installer(command *cobra.Command, dryRun bool) install.System {
-	return install.System{OS: files.Linux, Files: s.files, Runner: s.runner, Tables: s.nat,
-		Network: s.network, Charon: s.charon, Out: command.OutOrStdout(), DryRun: dryRun}
-}
