@@ -171,8 +171,8 @@ A pull request is ready when `make check` and `make lint` pass and its tests cov
 Each rule links where its reason lives: a docs page, a comment or a CI job.
 
 - Tests never touch the host's VPN or network: no unit test runs `swanctl`, `ip`, `nft`,
-  `resolvectl`, `systemctl` or `launchctl`, or opens VICI, netlink or nftables on the host. `install.sh`'s
-  tests always install into a temporary directory, never `/usr/local/sbin`
+  `resolvectl`, `systemctl`, `launchctl` or `route`, or opens VICI, netlink or nftables on the
+  host. `install.sh`'s tests always install into a temporary directory, never `/usr/local/sbin`
   ([internal/host](internal/host/host.go),
   [the installer's tests](docs/development.md#the-installers-tests)).
 - What touches the system (files under a root directory, commands, VICI, netlink, nftables, the

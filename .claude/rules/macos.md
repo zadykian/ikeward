@@ -44,8 +44,17 @@ what one system alone compiles from what both do.
   answer. print's text is no interface, as launchctl(1) says.
 - `Stop` is `/var/run/ikeward.stopping`, which off writes before it ends the SA and removes after
   the bootout. updown's `Stops` reads it where set, in systemctl's place. Tests fake `Stops`.
-- `Utuns`, `ResolverFiles`, `Launchd` and `Stop` have no build tag: their tests run on Linux, on
-  fakes and a temporary directory.
+- `RouteTable` is macOS's one table, through `route(8)`, which holds one route to a prefix at most.
+  A floor is a reject route by `127.0.0.1`, on `lo0`, so that it outlives the utun.
+- Before an add or a delete, `route -n get` reads the prefix's own route. `RouteTable` adds where
+  there is none, and fails on another's route, which it names. It removes its own reject, and
+  leaves any other. Any reject at a prefix is a floor.
+- Not `route change`, whose effect on a reject flag is untried, and not a routing socket, so that
+  a person can run `route(8)` again.
+- A grant's route lies over a floor at the grant by the floor's halves, which a /32 lacks. So
+  `routing.MacOSFloorRefusal` refuses a /32 floor, and names its /31, for macOS's `install`.
+- `Utuns`, `ResolverFiles`, `Launchd`, `Stop` and `RouteTable` have no build tag: their tests run
+  on Linux, on fakes and a temporary directory.
 
 ## The checks
 
