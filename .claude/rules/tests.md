@@ -65,8 +65,9 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
   statuses. `flags_linux_test.go`, install's flags, their mistakes, and the floors that hold the VPN
   server's address. `password_linux_test.go`, the `.p12`'s password. `status_linux_test.go`,
   `watchdog_linux_test.go`, `updown_linux_test.go` and `routing_linux_test.go` cover their commands,
-  and `fake_linux_test.go` the fake system. `fixture_linux_test.go` writes the profile's files,
-  gives install's arguments, and reads what it wrote.
+  and `fake_linux_test.go` the fake system. `fake_test.go` holds the fake terminal and resolver,
+  which both systems' tests share. `fixture_test.go` writes the profile's files, and
+  `fixture_linux_test.go` gives install's arguments and reads what it wrote.
 - `internal/install`: `install_test.go`, a run, again and with changes; `half_way_test.go`, a stop
   half way, the journal and the rerun. `steps_test.go`, the steps due by the files they read, and
   `AllSteps`; `probe_test.go`, each probe making its step due. `dry_run_test.go`, `--dry-run`;
