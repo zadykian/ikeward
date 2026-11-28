@@ -10,24 +10,25 @@ import (
 	"github.com/zadykian/ikeward/internal/routing"
 )
 
-// records are ikeward's records that Record does not list, which uninstall removes too.
-var records = []string{LastRestart, Journal, Pending, routing.Learned}
-
 // Uninstall stops and disables strongSwan and the watchdog's timer, and stops a run of the
 // watchdog, where systemd has them, then the routing's service. It removes routing.NATTable, the
-// rules, files.Table's routes, the files Record lists, and records. Then it has systemd and
-// networkd drop them, and removes files.Link. The packages stay.
+// rules, files.Table's routes, the files the record lists, and the other records. Then it has
+// systemd and networkd drop them, and removes files.Link. The packages stay.
 func (s System) Uninstall() error {
 	out := &printer{w: s.Out}
+	l, ok := layouts[s.OS]
+	if !ok {
+		return fmt.Errorf("cannot uninstall: no system %d", int(s.OS))
+	}
 	paths, err := s.record()
 	if errors.Is(err, fs.ErrNotExist) {
-		out.printf("Nothing to remove: there is no %s, which install writes\n", Record)
+		out.printf("Nothing to remove: there is no %s, which install writes\n", l.record)
 		return out.err
 	}
 	if err != nil {
 		return err
 	}
-	for _, p := range records {
+	for _, p := range l.records {
 		if _, _, err := s.Files.Read(p); !errors.Is(err, fs.ErrNotExist) {
 			paths = append(paths, p)
 		}
@@ -49,7 +50,7 @@ func (s System) Uninstall() error {
 	if err := s.removeRouting(out); err != nil {
 		return err
 	}
-	for _, p := range append(paths, Record) {
+	for _, p := range append(paths, l.record) {
 		if err := s.remove(out, p); err != nil {
 			return err
 		}

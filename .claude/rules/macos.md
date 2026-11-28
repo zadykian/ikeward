@@ -7,6 +7,7 @@ paths:
   - "internal/files/macos*.go"
   - "internal/files/testdata/macos/**"
   - "internal/host/dirs.go"
+  - "internal/install/layout.go"
   - "Makefile"
   - ".github/workflows/ci.yml"
 ---
@@ -54,3 +55,6 @@ what one system alone compiles from what both do.
   `load = no` per plugin does nothing without `load_modular`: charon would take Homebrew's list.
 - The records, `settings` among them, lie under `files.MacOSRecords`, `/var/db/ikeward`, in place
   of Linux's `/var/lib/ikeward`, which macOS lacks. `files.MacOSSettings` is `settings`' place.
+  `install.System`'s `OS` picks the records: macOS keeps `installed` and `pending-steps` alone.
+  `last-restart`, `pending-restarts` and `learned-ranges` are Linux's: macOS has no watchdog, and
+  routes a grant inside a floor alone.

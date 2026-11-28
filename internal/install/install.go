@@ -111,6 +111,8 @@ type System struct {
 	Tables  Tables
 	Network Network
 	Charon  Charon
+	// OS is the system, whose files and records install makes and uninstall removes.
+	OS files.OS
 	// Out is where they say what they do.
 	Out io.Writer
 	// DryRun has them say what they would do, and do nothing that changes the system.
@@ -137,11 +139,11 @@ func (p *printer) printf(format string, args ...any) {
 // due, which take them up. It returns whether it changed the system, or in a dry run would.
 func (s System) Install(ctx context.Context, p *profile.Profile, settings files.Settings) (
 	bool, error) {
-	generated, err := files.Generate(files.Linux, p, settings)
+	generated, err := files.Generate(s.OS, p, settings)
 	if err != nil {
 		return false, err
 	}
-	credentials, err := files.Credentials(files.Linux, p)
+	credentials, err := files.Credentials(s.OS, p)
 	if err != nil {
 		return false, err
 	}

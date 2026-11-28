@@ -26,8 +26,8 @@ func (c change) secret() bool {
 }
 
 // update is what install changes of its files: those of want that the system lacks or has
-// otherwise, and how many it has as they are. Then those Record lists but install no longer
-// writes. Where Record exists, recorded is set, and record holds what it lists.
+// otherwise, and how many it has as they are. Then those the record lists but install no longer
+// writes. Where the record exists, recorded is set, and record holds what it lists.
 type update struct {
 	want     []files.File
 	changes  []change
@@ -76,18 +76,18 @@ func (u update) changed() []string {
 	return changed
 }
 
-// differs is whether install changes a file, Record among them.
+// differs is whether install changes a file, the record among them.
 func (u update) differs() bool {
 	return len(u.changes) > 0 || len(u.stale) > 0 || !slices.Equal(u.record, u.paths())
 }
 
 // write writes the files of u that differ on the system and removes the stale ones, naming each.
-// It keeps Record listing the files install wrote, and names it where it changes. A dry run prints
-// the changes as diffs, but for a file only root may read, and writes nothing.
+// It keeps the record listing the files install wrote, and names it where it changes. A dry run
+// prints the changes as diffs, but for a file only root may read, and writes nothing.
 func (s System) write(out *printer, u update) error {
 	paths := u.paths()
-	// Record gains the new files before they are written, so that uninstall finds them even where
-	// install stops half way, and loses the old ones once they are gone.
+	// The record gains the new files before they are written, so that uninstall finds them even
+	// where install stops half way, and loses the old ones once they are gone.
 	both := append(slices.Clone(paths), u.stale...)
 	if !s.DryRun {
 		if err := s.writeRecord(u.record, both); err != nil {
@@ -115,7 +115,7 @@ func (s System) write(out *printer, u update) error {
 			return err
 		}
 	}
-	out.printf("%s %s\n", s.verb(u.recorded), Record)
+	out.printf("%s %s\n", s.verb(u.recorded), s.layout().record)
 	return nil
 }
 
