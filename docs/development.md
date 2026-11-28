@@ -121,6 +121,12 @@ services up. The next run removes them first, or remove them by hand:
 docker compose -p ikeward-integration down --volumes --remove-orphans --rmi local
 ```
 
+## The trials on a Mac
+
+`tests/macos/trial.sh` tries what only a real Mac settles: charon, launchd, `route(8)` and the
+resolver on macOS. A person runs it as root, and no test or CI job does. Each trial prints `ok` or
+`FAIL`. [macos-trial.md](macos-trial.md) says what to have ready and what each trial passes on.
+
 ## What ikeward reads of a profile
 
 To see what ikeward reads of a client profile, name its files in `IKEWARD_PROFILE` by their path
