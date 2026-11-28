@@ -2,6 +2,10 @@
 # Each function prints an ok or a FAIL line for each fact it tries, and the evidence beneath it.
 
 : "${SOCKET:=/var/run/ikeward.vici}"
+DNS=$(setting dns)
+DOMAINS=$(setting domain)
+PROBE=$(setting probe)
+[ -n "$PROBE" ] || PROBE=$(echo "$DOMAINS" | head -n 1)
 
 sa_installed() {
     "$SWANCTL" --list-sas 2>/dev/null | grep -q INSTALLED
@@ -67,5 +71,114 @@ trial_ports() {
         pass "2 esp_port: the tunnel and WireGuard's work together"
     else
         fail "2 esp_port" "the SA went, or WireGuard stopped passing traffic"
+    fi
+}
+
+# trial_routes tries each granted range, then charon killed while the VPN is on.
+trial_routes() {
+    vpn_on || {
+        fail "3 routes" "ikeward on failed"
+        return
+    }
+    RANGES=$(granted)
+    server=$(server_address)
+    [ -n "$RANGES" ] && [ -n "$server" ] || {
+        fail "3 routes" "no granted range or no server address: set GRANTS and SERVER"
+        return
+    }
+    for range in $RANGES; do
+        addr=$(address_in "$range")
+        link=$(route_link "$addr")
+        case $link in
+        utun*) ;;
+        *)
+            fail "3 routes $range" "$addr leaves by ${link:-no link}, not a utun"
+            continue
+            ;;
+        esac
+        watch "$WORK/clear" "$UPLINK" "dst net $range"
+        watch "$WORK/sealed" "$UPLINK" "host $server and (esp or udp)"
+        watch "$WORK/inner" "$link" "dst host $addr"
+        probe "$addr"
+        stop_watch
+        if [ "$(packets "$WORK/clear")" = 0 ] && [ "$(packets "$WORK/sealed")" -gt 0 ] &&
+            [ "$(packets "$WORK/inner")" -gt 0 ]; then
+            pass "3 routes $range: $addr leaves encrypted, and none in clear by $UPLINK"
+        else
+            fail "3 routes $range" "$(packets "$WORK/clear") in clear by $UPLINK, \
+$(packets "$WORK/sealed") encrypted, $(packets "$WORK/inner") in $link"
+        fi
+    done
+    pid=$(charon_pid)
+    [ -n "$pid" ] || {
+        fail "3 floors" "launchd names no pid for the job's charon"
+        return
+    }
+    kill -9 "$pid"
+    sleep 3
+    say "status exits $(status_code) with charon killed: 1 is neither on nor off"
+    for range in $RANGES; do
+        addr=$(address_in "$range")
+        watch "$WORK/clear" "$UPLINK" "dst net $range"
+        probe "$addr"
+        stop_watch
+        route -n get "$addr" 2>&1 | note
+        if route -n get "$addr" 2>&1 | grep -q REJECT && [ "$(packets "$WORK/clear")" = 0 ]; then
+            pass "3 floors $range: charon killed, the floor holds and no packet leaves"
+        else
+            fail "3 floors $range" "no reject route for $addr, or $(packets "$WORK/clear") left in clear"
+        fi
+    done
+    vpn_off
+}
+
+# flush_names drops what the system's resolver kept of a name.
+flush_names() {
+    dscacheutil -flushcache
+    killall -HUP mDNSResponder 2>/dev/null
+    sleep 2
+}
+
+# resolves succeeds where the system's resolver, which dig and nslookup skip, answers $1.
+resolves() {
+    dscacheutil -q host -a name "$1" | tee "$WORK/names" | grep -q '^ip_address'
+}
+
+# scoped succeeds where scutil lists the domain $1 with the resolver DNS.
+scoped() {
+    scutil --dns | awk -v d="$1" -v ns="$DNS" '/^resolver #/ { dom = "" }
+        $1 == "domain" { dom = $3 }
+        $1 ~ /^nameserver\[/ && dom == d && $3 == ns { found = 1 } END { exit !found }'
+}
+
+# trial_names tries the names with the VPN on, and off.
+trial_names() {
+    vpn_on || {
+        fail "4 names" "ikeward on failed"
+        return
+    }
+    flush_names
+    for domain in $DOMAINS; do
+        if scoped "$domain"; then
+            pass "4 names on: scutil --dns sends $domain to $DNS"
+        else
+            fail "4 names on" "scutil --dns holds no resolver of $domain with $DNS"
+        fi
+    done
+    if resolves "$PROBE"; then
+        pass "4 names on: dscacheutil resolves $PROBE"
+    else
+        fail "4 names on" "dscacheutil resolves no $PROBE"
+    fi
+    vpn_off
+    flush_names
+    for domain in $DOMAINS; do
+        ! scoped "$domain" || fail "4 names off" "scutil --dns still sends $domain to $DNS"
+    done
+    if resolves "$PROBE"; then
+        fail "4 names off" "dscacheutil still resolves $PROBE"
+        note <"$WORK/names"
+    else
+        pass "4 names off: $PROBE resolves no more"
     fi
 }

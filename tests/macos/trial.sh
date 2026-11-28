@@ -18,6 +18,7 @@ set -u
 : "${TIMEOUT:=90s}"
 : "${TTY:=/dev/tty}"
 : "${SETTINGS:=/var/db/ikeward/settings}"
+LABEL=com.github.zadykian.ikeward
 STRONGSWAN_CONF=/etc/ikeward/strongswan.conf
 SWANCTL_DIR=/etc/ikeward/swanctl
 export STRONGSWAN_CONF SWANCTL_DIR
@@ -69,10 +70,22 @@ within() {
     return 1
 }
 
+# setting prints the values of a key of ikeward's settings, one a line.
+setting() {
+    awk -v key="$1" '$1 == key { print $2 }' "$SETTINGS"
+}
+
 # status_code prints the exit status of ikeward status: 0 on, 5 off, any other neither.
 status_code() {
     "$IKEWARD" status >/dev/null 2>&1
     echo $?
+}
+
+vpn_on() {
+    [ "$(status_code)" = 0 ] && return 0
+    "$IKEWARD" on --timeout "$TIMEOUT" >"$WORK/on" 2>&1 && return 0
+    tail -n 12 "$WORK/on" | note
+    return 1
 }
 
 # vpn_off turns the VPN off, and succeeds where ikeward off does.
@@ -82,12 +95,61 @@ vpn_off() {
     return 1
 }
 
+# granted prints the ranges the server granted, GRANTS' or those of the child SA.
+granted() {
+    if [ -n "${GRANTS:-}" ]; then
+        printf '%s\n' "$GRANTS" | tr ' ' '\n'
+        return
+    fi
+    "$SWANCTL" --list-sas 2>/dev/null | awk '$1 == "remote" {
+        for (i = 2; i <= NF; i++) if ($i ~ /^[0-9.]+\/[0-9]+$/) print $i }'
+}
+
+# address_in prints an address inside the range $1, its first host.
+address_in() {
+    echo "$1" | awk -F'[./]' '{ printf "%d.%d.%d.%d\n", $1, $2, $3, $4 + ($5 < 31) }'
+}
+
+# route_link prints the link that the route to $1 leaves by.
+route_link() {
+    route -n get "$1" 2>&1 | awk '$1 == "interface:" { print $2 }'
+}
+
+# server_address prints the VPN server's address, SERVER's or the IKE SA's.
+server_address() {
+    echo "${SERVER:-$("$SWANCTL" --list-sas 2>/dev/null |
+        sed -n 's/^ *remote .*@ \([^[ ]*\)\[.*/\1/p' | head -n 1)}"
+}
+
+# watch captures the packets of the link $2 that the filter $3 selects, to the file $1.
+watch() {
+    tcpdump -nl -i "$2" "$3" >"$1" 2>/dev/null &
+    PIDS="$PIDS $!"
+}
+
+# probe sends packets to $1, which the running captures read. stop_watch ends them.
+probe() {
+    sleep 1
+    ping -c 2 -t 3 "$1" >/dev/null 2>&1
+    sleep 1
+}
+
 stop_watch() {
     for pid in $PIDS; do
         kill "$pid" 2>/dev/null
         wait "$pid" 2>/dev/null
     done
     PIDS=
+}
+
+# packets prints the number of packets that the capture in the file $1 holds.
+packets() {
+    wc -l <"$1" | tr -d ' '
+}
+
+# charon_pid prints the pid that launchd gives the job's charon.
+charon_pid() {
+    launchctl print "system/$LABEL" 2>/dev/null | awk '$1 == "pid" && $2 == "=" { print $3 }'
 }
 
 cleanup() {
@@ -137,6 +199,8 @@ main() {
             exit 1
         }
     fi
+    picked 3 && trial_routes
+    picked 4 && trial_names
     vpn_off || fail "off" "ikeward off failed after the trials"
     say "$FAILED trial(s) failed"
     [ "$FAILED" = 0 ]
