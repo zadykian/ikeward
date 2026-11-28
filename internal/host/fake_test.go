@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/netip"
 	"os"
@@ -161,16 +162,17 @@ type tableEntry struct {
 // fakeRouteCmd is route(8) over one table, as XNU holds it: one route to a prefix at most, and the
 // routes through a utun dropped as the utun ends. get with -net answers a prefix's own route
 // alone, and with -host the longest that holds the address. Its links are a utun that holds vip,
-// until it ends. It runs /sbin/route alone, records the commands that change the table as route,
-// and fails each that errs names.
+// until it ends, and one that holds newVIP. It runs /sbin/route alone, records the commands that
+// change the table as route, and fails each that errs names.
 type fakeRouteCmd struct {
 	table   map[netip.Prefix]tableEntry
+	ended   bool
 	errs    map[string]error
 	changed []string
 }
 
-// vip is the virtual address that utun4 holds.
-var vip = netip.MustParseAddr("203.0.113.130")
+// vip is the virtual address that utun4 holds, and newVIP the one that utun5 holds.
+var vip, newVIP = netip.MustParseAddr("203.0.113.130"), netip.MustParseAddr("203.0.113.132")
 
 // errNotInTable is route(8)'s error where the table holds no such route, as Commands returns it.
 var errNotInTable = errors.New("exit status 1: route: writing to routing socket: not in table")
@@ -191,7 +193,17 @@ func (f *fakeRouteCmd) routeTable() RouteTable {
 }
 
 func (f *fakeRouteCmd) links() ([]linkAddrs, error) {
-	return []linkAddrs{{"utun4", []netip.Prefix{netip.PrefixFrom(vip, 32)}}}, nil
+	links := []linkAddrs{{"utun5", []netip.Prefix{netip.PrefixFrom(newVIP, 32)}}}
+	if !f.ended {
+		links = append(links, linkAddrs{"utun4", []netip.Prefix{netip.PrefixFrom(vip, 32)}})
+	}
+	return links, nil
+}
+
+// end ends utun4, and XNU drops the routes through it.
+func (f *fakeRouteCmd) end() {
+	f.ended = true
+	maps.DeleteFunc(f.table, func(_ netip.Prefix, e tableEntry) bool { return e.link == "utun4" })
 }
 
 func (f *fakeRouteCmd) Run(name string, args ...string) (string, error) {
