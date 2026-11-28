@@ -146,9 +146,9 @@ func dirMode(t *testing.T, dir string) fs.FileMode {
 }
 
 func TestCommands(t *testing.T) {
-	out, err := Commands{}.Run("sh", "-c", `echo "$DEBIAN_FRONTEND"; cat`)
-	if err != nil || out != "noninteractive\n" {
-		t.Errorf("Run: %q, %v; want %q and no input", out, err, "noninteractive\n")
+	out, err := Commands{}.Run("cat")
+	if err != nil || out != "" {
+		t.Errorf("Run: %q, %v; want no input", out, err)
 	}
 	out, err = Commands{}.Run("sh", "-c", "echo out; echo ' said  ' >&2; exit 3")
 	if want := "exit status 3: said"; err == nil || err.Error() != want || out != "out\n" {

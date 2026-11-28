@@ -10,10 +10,6 @@ import (
 	"github.com/zadykian/ikeward/internal/status"
 )
 
-// VICISocket is where charon, strongSwan's daemon, takes VICI's commands: the socket the packaged
-// vici.conf gives, which only root may open.
-const VICISocket = "/run/charon.vici"
-
 // VICI is charon, which takes VICI's commands on the socket Socket.
 type VICI struct {
 	Socket string
