@@ -17,7 +17,8 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
   `systemctl`, `launchctl` or `route`, or opens VICI, netlink or nftables on the host.
 - A package's tests reach the system through its small interfaces, with fakes: `Files`, `Runner`,
   `Route`, `NAT`, `Kernel`, `Tables`, `Tunnel`, `Charon`, `Network`, `Resolver`, `Checker` and
-  `Clock`, as CLAUDE.md's layout lists them, and updown's `Stops`, as macos.md does.
+  `Clock`, as CLAUDE.md's layout lists them. updown's `Stops` and onoff's `Job`, `Table`, `Names`
+  and `Stop` are fakes too, as macos.md says.
 - `internal/host`'s tests touch a temporary directory, in-memory pipes and fakes. A fake charon
   listens on a socket in a temporary directory, a fake kernel answers nftables' batches and reads,
   and a fake DNS server answers on a pipe. A fake `route` holds macOS's one table, and drops a
@@ -66,7 +67,8 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
   server's address. `password_linux_test.go`, the `.p12`'s password. `status_linux_test.go`,
   `watchdog_linux_test.go`, `updown_linux_test.go` and `routing_linux_test.go` cover their commands.
   `install_macos_test.go` covers install on a fake macOS, and `status_test.go` status's report, its
-  exit statuses and macOS's help. `updown_macos_test.go` covers updown's help on macOS,
+  exit statuses and macOS's help. `updown_macos_test.go` covers updown's help on macOS, and
+  `onoff_test.go` on's and off's flags, their exit statuses, and the help of on, off and uninstall,
   and `fake_linux_test.go` the fake system. `fake_test.go` holds the fake terminal and resolver,
   which both systems' tests share. `fixture_test.go` writes the profile's files, and
   `fixture_linux_test.go` gives install's arguments and reads what it wrote.
@@ -76,11 +78,15 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
   `failures_test.go`, failed commands, the journal's errors and output; `uninstall_test.go`,
   `uninstall`; `diff_test.go`, the diffs; `layout_test.go`, each system's records.
   `dirs_test.go`, the directories install makes first and uninstall removes. `macos_test.go`,
-  macOS's install, with no step and no charon.
+  macOS's install, with no step and no charon, install while on, and macOS's uninstall.
 - `internal/updown`: `updown_test.go`, `Run` as the tunnel goes up, the ranges it learns or
   refuses, and its errors. `down_test.go`, the tunnel going down, as strongSwan stops or another
   SA grants the range. `source_test.go`, the virtual address that `Run` gives `Route`.
   `macos_test.go`, macOS's grants inside a floor, and those it refuses.
+- `internal/onoff`: on a fake Mac, `fake_test.go` and `world_test.go`. `on_test.go`, on's order,
+  on while on, a dead charon and the failures; `off_test.go`, off's order, `--keep-floors` and the
+  failures that keep the floors. `killed_test.go`, on and off killed at each step, then off.
+  `record_test.go`, the record; `takeup_test.go`, install while on.
 - `internal/status`: `status_test.go`, a healthy run, the resolver left unasked and the error its
   check keeps; `tunnel_test.go`, the SAs and their ranges. `dns_test.go`, the DNS check;
   `nat_test.go`, the NAT check; `routing_test.go`, the route and floor checks of learned ranges;

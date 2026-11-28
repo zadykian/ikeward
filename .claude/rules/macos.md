@@ -9,6 +9,7 @@ paths:
   - "internal/host/dirs.go"
   - "internal/install/dirs.go"
   - "internal/install/layout.go"
+  - "internal/onoff/**"
   - "Makefile"
   - ".github/workflows/ci.yml"
 ---
@@ -22,13 +23,16 @@ what one system alone compiles from what both do.
 
 - A file that Linux alone compiles takes a `_linux.go` name, and its tests `_linux_test.go`. They
   are `internal/host`'s netlink, nftables and `bindTo`, and `cmd/ikeward`'s commands but
-  `install`, `status` and `updown`. A file that darwin alone compiles takes `_darwin.go`.
+  `install`, `uninstall`, `on`, `off`, `status` and `updown`. A file that darwin alone compiles
+  takes `_darwin.go`.
 - `cmd/ikeward` wires each system in `system_linux.go` and `system_darwin.go`: its `system`,
-  `live()`, `commands`, `installer`, `checkStatus` and `updownSystem`. darwin's `system` holds
-  those of Linux's fields that macOS has, so that the shared code reads either, and `checks`, a
-  `status.MacOS`. `root.go`, `main.go`, `main_test.go`, `system.go`, `install.go`, `flags.go`,
-  `status.go` and `updown.go` are shared. `system.os` picks macOS's help, in `install_macos.go`,
-  `status_macos.go` and `updown_macos.go`, which have no build tag, so that Linux's tests read it.
+  `live()`, `commands`, `installer`, `uninstall`, `checkStatus` and `updownSystem`. darwin's
+  `system` holds those of Linux's fields that macOS has, so that the shared code reads either,
+  `checks`, a `status.MacOS`, and `vpn`, an `onoff.System`. `root.go`, `main.go`, `main_test.go`,
+  `system.go`, `install.go`, `uninstall.go`, `onoff.go`, `flags.go`, `status.go` and `updown.go`
+  are shared. `system.os` picks macOS's help, in `install_macos.go`, `status_macos.go`,
+  `updown_macos.go` and `onoff_macos.go`, which have no build tag, so that Linux's tests read it.
+  darwin's `commands` alone hold `on` and `off`, and Linux's tests add them to the command line.
 - Logic that needs no system call goes in a file with no build tag, tested on Linux with fakes. A
   `_darwin.go` file holds the calls that darwin alone compiles.
 - A name that one system's files alone use lives in that system's files: golangci-lint's `unused`
@@ -88,7 +92,28 @@ what one system alone compiles from what both do.
 - `updown`, with `updown.System.MacOS` set, reads the settings each time. It routes a grant
   inside a floor alone, through the utun, and refuses any other, up and down. It makes no floor
   and records nothing: `ikeward on` makes the floors. It reads off's mark in systemctl's place.
-- `watchdog`, `routing` and `uninstall` are Linux's.
+- `watchdog` and `routing` are Linux's.
+
+## on and off
+
+- `internal/onoff` is `on` and `off`, with fakes of launchd, charon, the table, `/etc/resolver`,
+  off's mark, swanctl, status and the clock. Nothing starts the VPN at boot.
+- `on` names each floor and domain of the settings in `onoff.Record`, `/var/db/ikeward/on`, before
+  it sets them, so that `off` finds each wherever `on` stops. It then bootstraps the job, waits
+  for VICI, runs `swanctl --load-all --noprompt` and waits for status up to `--timeout`.
+- `on` while status passes changes nothing but a mark that a killed `off` left. Over a job whose
+  charon is silent, it boots the job out and starts again. A failed `on` ends as
+  `off --keep-floors` and exits 1.
+- `off` marks the stop, ends the IKE SA, boots the job out, waits for VICI to go silent, and
+  removes the routes. Then it removes the names' files and each floor still a reject, and the
+  record. Where a charon still answers, or the bootout fails, the floors and the record stay. The
+  mark goes, so that updown keeps the routes of a charon that runs on.
+- swanctl is Homebrew's, by `onoff.Swanctl`, its `opt` link, untried on a Mac.
+- `install` hands `onoff.System`, its `Running`, the paths it changed. Where the job runs, a changed
+  `strongswan.conf`, plist or settings restarts charon, and a file of swanctl's alone reloads it.
+  An install killed before that leaves charon on the old files until `off` and `on`.
+- `uninstall` runs `off` first, and stops where it fails. `install.Uninstall` leaves systemd, the
+  routing and the link to Linux's layout.
 
 ## The checks
 

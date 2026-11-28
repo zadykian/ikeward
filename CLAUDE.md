@@ -91,6 +91,9 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
   `strongswan.service` (`ActiveState` `deactivating`), charon no longer answers VICI, and the route
   goes without asking. Tests fake `Route`, `Files`, `status.Tunnel` and `Runner`. On macOS, it
   routes a grant inside a floor alone, as [macos.md](.claude/rules/macos.md) says.
+- `internal/onoff`: `on` and `off` on macOS, which start and stop charon as launchd's job, and set
+  and remove the floors and the names' files that its record names
+  ([macos.md](.claude/rules/macos.md#on-and-off)).
 - `internal/host`: the live system behind those interfaces. That's files under a root directory,
   commands, the terminal, the clock, strongSwan's VICI socket, a DNS client bound to a link, the
   system's resolver, netlink and nftables. Its tests run a fake charon on a socket in a temporary
