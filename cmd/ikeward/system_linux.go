@@ -94,6 +94,11 @@ func (s system) installer(command *cobra.Command, dryRun bool) install.System {
 		Network: s.network, Charon: s.charon, Out: command.OutOrStdout(), DryRun: dryRun}
 }
 
+// uninstall removes what install wrote, as command asks.
+func (s system) uninstall(command *cobra.Command, dryRun bool) error {
+	return s.installer(command, dryRun).Uninstall()
+}
+
 // updownSystem is updown's view of s, saying what it does on out.
 func (s system) updownSystem(out io.Writer) updown.System {
 	return updown.System{Route: s.route, Files: s.files, Tunnel: s.updownTunnel, Runner: s.runner,
