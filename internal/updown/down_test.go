@@ -176,3 +176,49 @@ func TestDownStoppingFails(t *testing.T) {
 		t.Errorf("%q, %v, and did %q; want %s", out, err, route.calls, want)
 	}
 }
+
+// fakeStop is off's mark on macOS, which is there where marked, or cannot be read where err.
+type fakeStop struct {
+	marked bool
+	err    error
+}
+
+func (f fakeStop) Stopping() (bool, error) { return f.marked, f.err }
+
+// On macOS, off marks the stop before it ends the SA, and Run reads the mark in systemctl's place:
+// marked, it removes the route unasked. Unmarked, it asks strongSwan, and where it cannot read the
+// mark, the error says so too.
+func TestDownStopMark(t *testing.T) {
+	const asked = "cannot ask strongSwan whether another SA grants " + remote + ", so its route " +
+		"stays:\n  /var/run/ikeward.vici: connection refused"
+	refused := errors.New("/var/run/ikeward.vici: connection refused")
+	for _, test := range []struct {
+		name   string
+		stop   fakeStop
+		tunnel *fakeTunnel
+		out    string
+		err    string
+	}{
+		{"marked", fakeStop{marked: true}, &fakeTunnel{err: refused},
+			unrouted + ", as strongSwan stops\n", ""},
+		{"unmarked", fakeStop{}, &fakeTunnel{sas: []status.IKESA{upSA("203.0.113.131", remote)}},
+			kept, ""},
+		{"unread", fakeStop{err: errors.New("/var/run/ikeward.stopping: permission denied")},
+			&fakeTunnel{err: refused}, "", asked + "\n  nor can ikeward tell whether off stops " +
+				"charon: /var/run/ikeward.stopping: permission denied"},
+	} {
+		var out strings.Builder
+		systemd := running()
+		err := System{Route: &fakeRoute{}, Files: &fakeFiles{}, Tunnel: test.tunnel,
+			Runner: systemd, Stops: test.stop, Env: func(key string) string { return goingDown[key] },
+			Out: &out}.Run(context.Background())
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if out.String() != test.out || got != test.err || len(systemd.commands) > 0 {
+			t.Errorf("%s: %q, %v, ran %q; want %q and %q", test.name, out.String(), err,
+				systemd.commands, test.out, test.err)
+		}
+	}
+}

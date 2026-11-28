@@ -8,7 +8,7 @@
 // removes the routes too as the address the server assigned leaves the link. ikeward routing's
 // rules look the table up after the server's own networks. The package reaches the routes and
 // floors through Route, the record through Files, strongSwan through status.Tunnel, and systemd
-// through Runner, which unit tests replace with fakes.
+// through Runner, or off's mark on macOS through Stops. Unit tests replace each with a fake.
 package updown
 
 import (
@@ -50,6 +50,12 @@ type Runner interface {
 	Run(name string, args ...string) (string, error)
 }
 
+// Stops says whether strongSwan stops, in systemctl's place.
+type Stops interface {
+	// Stopping is whether strongSwan stops, or an error where it cannot tell.
+	Stopping() (bool, error)
+}
+
 // System is what updown reads and changes.
 type System struct {
 	// Route is the routes through the tunnel, and the floors. The kernel removes the routes as the
@@ -61,8 +67,11 @@ type System struct {
 	// Tunnel is strongSwan, which must list its IKE SAs without waiting for the one it runs
 	// updown for.
 	Tunnel status.Tunnel
-	// Runner runs systemctl, which says whether strongSwan stops.
+	// Runner runs systemctl, which says whether strongSwan stops, where Stops is nil.
 	Runner Runner
+	// Stops says whether strongSwan stops where systemd does not run it: on macOS, off's mark,
+	// as host.Stop reads it.
+	Stops Stops
 	// Env is the environment strongSwan runs updown in: os.Getenv on a live system.
 	Env func(key string) string
 	// Out is where it says what it did, which strongSwan logs.
@@ -170,8 +179,9 @@ func (s System) learn(dst netip.Prefix, peer netip.Addr) error {
 // reauthentication before it deletes the old ones, so the old SA's Down comes after the new one's
 // Up. Where strongSwan cannot say, the route stays, and down fails.
 func (s System) down(ctx context.Context, dst netip.Prefix) error {
-	// As systemd stops or restarts strongSwan, charon runs down for each SA it closes, but no
-	// longer answers VICI, and no SA stays up: down removes the route without asking.
+	// As systemd stops or restarts strongSwan, or off stops charon on macOS, charon runs down for
+	// each SA it closes. It no longer answers VICI, and no SA stays up: down removes the route
+	// without asking.
 	stopping, stateErr := s.stopping()
 	if stopping {
 		return s.remove(dst, ", as strongSwan stops")
@@ -188,7 +198,7 @@ func (s System) down(ctx context.Context, dst netip.Prefix) error {
 		err = fmt.Errorf("cannot ask strongSwan whether another SA grants %s, so its route "+
 			"stays:\n  %w", dst, err)
 		if stateErr != nil {
-			err = fmt.Errorf("%w\n  nor can systemd say whether it stops: %w", err, stateErr)
+			err = fmt.Errorf("%w\n  %w", err, stateErr)
 		}
 		return err
 	}
@@ -198,13 +208,22 @@ func (s System) down(ctx context.Context, dst netip.Prefix) error {
 	return s.remove(dst, "")
 }
 
-// stopping is whether systemd is stopping strongSwan's unit, to stop or to restart it. It also
-// returns systemctl's error where systemctl cannot say, as where systemd does not run strongSwan.
+// stopping is whether systemd is stopping strongSwan's unit, to stop or to restart it. Where Stops
+// is set, it says instead. The error says why neither can tell, as where systemd does not run
+// strongSwan.
 func (s System) stopping() (bool, error) {
+	if s.Stops != nil {
+		stopping, err := s.Stops.Stopping()
+		if err != nil {
+			return false, fmt.Errorf("nor can ikeward tell whether off stops charon: %w", err)
+		}
+		return stopping, nil
+	}
 	state, err := s.Runner.Run("systemctl", "show", "--property=ActiveState", "--value",
 		files.StrongSwan)
 	if err != nil {
-		return false, fmt.Errorf("systemctl show %s: %w", files.StrongSwan, err)
+		return false, fmt.Errorf("nor can systemd say whether it stops: systemctl show %s: %w",
+			files.StrongSwan, err)
 	}
 	return strings.TrimSpace(state) == deactivating, nil
 }
