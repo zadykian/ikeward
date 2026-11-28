@@ -12,6 +12,9 @@
 //   - the watchdog's service, which runs ikeward watchdog, and its timer;
 //   - ikeward routing's service, and the file in networkd.conf.d;
 //   - SettingsFile, the remote network's values, which install's flags give.
+//
+// On macOS, the files are root's, under MacOSDir, in place of Homebrew's. They are a whole
+// strongswan.conf, a swanctl.conf, the connection without Link, and SettingsFile.
 package files
 
 import (
@@ -67,6 +70,8 @@ type OS int
 const (
 	// Linux is a server's: the packaged strongSwan with ikeward's drop-in, and systemd's units.
 	Linux OS = iota + 1
+	// MacOS is a Mac's: Homebrew's strongSwan with ikeward's own files.
+	MacOS
 )
 
 // File is a file that install writes.
@@ -83,7 +88,7 @@ type File struct {
 // for the connection. They are copies, so that no template can reach the profile's private key.
 type fields struct {
 	Header, Binary, Connection, CACert, Link, LinkULA, Watchdog, Routing, SettingsFile string
-	Name, Server, RemoteID, LocalID, IKEProposals, ESPProposals                        string
+	Socket, Plugins, Name, Server, RemoteID, LocalID, IKEProposals, ESPProposals       string
 	Table, Port, InterfaceID                                                           int
 	Settings                                                                           Settings
 }
@@ -93,7 +98,8 @@ const header = "# Written by ikeward install, which rewrites it: change ikeward,
 
 // Generate returns the files of the system sys for the profile p and the settings s, in a fixed
 // order. On Linux, the connection comes first, then the strongSwan drop-in, networkd's files, the
-// watchdog's units, the routing's and SettingsFile. Settings that Check refuses fail it.
+// watchdog's units, the routing's and SettingsFile. On macOS, strongswan.conf comes first, then
+// swanctl.conf, the connection and SettingsFile. Settings that Check refuses fail it.
 func Generate(sys OS, p *profile.Profile, s Settings) ([]File, error) {
 	set, err := sys.set()
 	if err != nil {
@@ -108,6 +114,7 @@ func Generate(sys OS, p *profile.Profile, s Settings) ([]File, error) {
 	in := fields{
 		Header: header, Binary: Binary, Connection: Connection, CACert: CACert, Link: Link,
 		LinkULA: LinkULA, Watchdog: Watchdog, Routing: Routing, SettingsFile: SettingsFile,
+		Socket: MacOSSocket, Plugins: macOSPlugins,
 		Name: p.Name, Server: p.Server, RemoteID: p.RemoteID, LocalID: p.LocalID,
 		IKEProposals: p.IKEProposals, ESPProposals: p.ESPProposals,
 		Table: Table, Port: p.Port, InterfaceID: InterfaceID, Settings: s,
@@ -125,8 +132,11 @@ func Generate(sys OS, p *profile.Profile, s Settings) ([]File, error) {
 
 // set returns the files of sys, each named by its path, in the order Generate returns them.
 func (sys OS) set() ([]*template.Template, error) {
-	if sys == Linux {
+	switch sys {
+	case Linux:
 		return templates, nil
+	case MacOS:
+		return macOSTemplates, nil
 	}
 	return nil, fmt.Errorf("no system %d", int(sys))
 }

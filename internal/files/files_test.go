@@ -101,18 +101,21 @@ func goldenPaths(t *testing.T, root string) []string {
 
 // Only the connection reads the profile: every other file is the same for any profile.
 func TestOnlyTheConnectionDiffers(t *testing.T) {
-	issued, err := Generate(Linux, profiles["issued"], testSettings)
-	if err != nil {
-		t.Fatal(err)
-	}
-	options, err := Generate(Linux, profiles["options"], testSettings)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := range issued {
-		same := bytes.Equal(issued[i].Data, options[i].Data)
-		if connection := issued[i].Path == templates[0].Name(); same == connection {
-			t.Errorf("%s: the same for both profiles is %v", issued[i].Path, same)
+	for sys := range systems {
+		issued, err := Generate(sys, profiles["issued"], testSettings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		options, err := Generate(sys, profiles["options"], testSettings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range issued {
+			same := bytes.Equal(issued[i].Data, options[i].Data)
+			connection := strings.HasSuffix(issued[i].Path, "/conf.d/"+Connection+".conf")
+			if same == connection {
+				t.Errorf("%s: the same for both profiles is %v", issued[i].Path, same)
+			}
 		}
 	}
 }

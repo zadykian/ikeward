@@ -7,7 +7,7 @@ import (
 )
 
 // systems are the systems whose files testdata/SYSTEM holds, each by its directory.
-var systems = map[OS]string{Linux: "linux"}
+var systems = map[OS]string{Linux: "linux", MacOS: "macos"}
 
 // testSettings are the settings of testdata's files, as install's flags give them.
 var testSettings = Settings{
