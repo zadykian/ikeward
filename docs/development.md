@@ -22,6 +22,7 @@ make integration              # the VPN end to end in Docker Compose, as CI runs
 
 `make check`, `make lint` and `make test` fetch the tools at the versions `tools/run` pins into
 `.cache/tools`, once. `make test` fetches Vale, gitleaks and shfmt, for the tests of the gates.
+CI's `macos` job runs the tests on macOS on arm64, the one place where darwin's own files run.
 [The checks](checks.md) says what each gate of `make lint` checks.
 
 ## The installer's tests

@@ -124,7 +124,8 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
   `.github/actionlint.yaml` configure gates.
   `tools/notices.tmpl` is the form of the third-party notices that `make notices` writes.
 - `.golangci.yml`: the linters, strict. `.github/workflows/ci.yml` runs `make check` with
-  `make build` and `make notices`, `make lint`, and `make integration` on `ubuntu-26.04`.
+  `make build` and `make notices`, `make lint`, and `make integration` on `ubuntu-26.04`. Its
+  `macos` job runs the tests on macOS on arm64, and a darwin/arm64 build's `--version`.
   `.github/workflows/release.yml`, on a tag `vX.Y.Z`, runs `make check` and publishes what
   `make build` and `make notices` make, once denycheck reads it. `pr-text.yml` runs denycheck on
   a pull request's title, body and branch, and `history.yml` runs `make history` each week.
@@ -237,9 +238,9 @@ Each rule links where its reason lives: a docs page, a comment or a CI job.
   pull request that changes `.github/workflows` lands like any other.
 - `/flow:land` runs denycheck on each pull request before the merge. `main`'s ruleset allows the
   merge method alone, and requires signed commits and branches up to date with `main`. It refuses
-  the merge until CI's `check`, `integration`, `lint` and `pr-text` pass and every conversation is
-  resolved ([pull requests](docs/maintaining.md#pull-requests)). Read a fork's pull request by
-  `gh pr diff N`, and never check its branch out where Claude Code runs, as
+  the merge until CI's `check`, `integration`, `lint`, `macos` and `pr-text` pass and every
+  conversation is resolved ([pull requests](docs/maintaining.md#pull-requests)). Read a fork's
+  pull request by `gh pr diff N`, and never check its branch out where Claude Code runs, as
   [maintaining.md](docs/maintaining.md#a-forks-pull-request) says.
 - A tag `vX.Y.Z` on `main` publishes a release (`release.yml`), which fails for a commit not on
   `main`, or a number with a leading zero; the maintainer pushes it.
@@ -259,7 +260,8 @@ skill of `flow`. Each commit passes `make check` and `make lint`.
 - `.claude/rules/`, each loaded with the files it covers. [writing.md](.claude/rules/writing.md)
   holds what ikeward adds to the `writing` skill's policy, and [docs.md](.claude/rules/docs.md)
   what each document holds. [tests.md](.claude/rules/tests.md) holds the tests' invariants and
-  files.
+  files, and [macos.md](.claude/rules/macos.md) how Linux's files part from darwin's, and their
+  checks.
 - The marketplace's skills, which ikeward uses as they are: `/flow:issue` plans and files an issue.
   `/flow:land`, run by hand only, lands a stack by GitHub's merge. `/docs:trim` trims comments and
   docs to the policy. `/lint:split-file` splits a file over its cap. `/lean:cost`, run by hand
