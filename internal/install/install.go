@@ -174,10 +174,18 @@ func (s System) Install(ctx context.Context, p *profile.Profile, settings files.
 	if err != nil {
 		return len(missing) > 0, err
 	}
+	dirs, err := s.dirsDue()
+	if err != nil {
+		return len(missing) > 0, err
+	}
 	plan := s.plan(newProbes(ctx, s, p, settings), u.changed(), owed)
-	changed := len(missing) > 0 || u.differs() || plan.due()
-	// Journal lists the steps before any file changes, so that a rerun takes them where this run
-	// stops half way.
+	changed := len(missing) > 0 || u.differs() || plan.due() || len(dirs) > 0
+	// The directories come first, to keep their modes whatever the files in them. Journal then
+	// lists the steps before any file changes, so that a rerun takes them where this run stops
+	// half way.
+	if err := s.makeDirs(out, dirs); err != nil {
+		return changed, err
+	}
 	if err := s.writeJournal(owed, plan); err != nil {
 		return changed, err
 	}

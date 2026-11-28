@@ -7,6 +7,7 @@ paths:
   - "internal/files/macos*.go"
   - "internal/files/testdata/macos/**"
   - "internal/host/dirs.go"
+  - "internal/install/dirs.go"
   - "internal/install/layout.go"
   - "Makefile"
   - ".github/workflows/ci.yml"
@@ -58,3 +59,6 @@ what one system alone compiles from what both do.
   `install.System`'s `OS` picks the records: macOS keeps `installed` and `pending-steps` alone.
   `last-restart`, `pending-restarts` and `learned-ranges` are Linux's: macOS has no watchdog, and
   routes a grant inside a floor alone.
+- `/etc/ikeward` and `/var/db/ikeward` are 0700, as the key lies under the first. `Write` takes a
+  new directory's mode from its file, so `install` makes each by `Files.Mkdir` before it writes,
+  and sets the mode of one that exists.

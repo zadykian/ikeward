@@ -56,8 +56,8 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
   `ip ikeward`, the rules and table 220's routes. The files `/var/lib/ikeward/installed` lists go
   with `routing.Learned` and both journals, and `ikeward0` last. Tests fake `Files`, `Runner`,
   `Tables`, `Charon` and `Network`, which adds links, and the removal of rules and routes, to
-  `status.Network`. `System.OS` picks the records: macOS's are in
-  [macos.md](.claude/rules/macos.md).
+  `status.Network`. `System.OS` picks the records and the directories that
+  `install` makes first: macOS's are in [macos.md](.claude/rules/macos.md).
 - `internal/status`: `status`, the watchdog's checks, read-only. They read the IKE SA and the CHILD
   SA through VICI, and through netlink, the address on `ikeward0`, the rules, and table 220's routes
   through `ikeward0`. The route check wants one for each range of the CHILD SA's remote traffic
