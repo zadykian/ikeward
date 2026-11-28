@@ -35,6 +35,9 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
   host's kernel or devices, and has no `apparmor_parser`. Its `boot` keeps `/sys`, and `/proc/sys`
   but for `/proc/sys/net`, read-only, and makes `/dev/kmsg` `/dev/null`. Its networks give the
   host no address. Keep it so when it gains a package.
+- `tests/macos/trial.sh` is for a person on a real Mac, as root: no test, job or session of Claude's
+  runs it. It turns the VPN on and off, and kills charon. It stays POSIX sh, and removes its
+  captures as it ends.
 - Each step of `TestIntegration` starts from where the one before left the client, so the first
   that fails ends the test. A new step goes into its chain, in order.
 - Tests make their own CA and `.p12`: `internal/profile/profiletest` for other packages, and
