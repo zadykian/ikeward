@@ -113,14 +113,16 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
   `IKEWARD_INTEGRATION` is set, so `make test` skips it.
 - `tests/installer`: `install.sh` piped into `sh` and `bash`, and the README's install commands,
   with a fake `curl` serving test releases and fakes of `uname`, `id` and `less`. It installs into
-  a temporary directory through `IKEWARD_INSTALL_DIR`. Part of `make test`.
+  a temporary directory through `IKEWARD_INSTALL_DIR`. Part of `make test`, on Linux and macOS.
 - `tests/macos`: ikeward's commands on CI's macOS runner, the one test that changes its host, never
   a person's Mac. It runs only where `IKEWARD_MACOS` is set, as CI's `macos` job alone sets it, so
   `make test` skips it ([the test on macOS](docs/development.md#the-test-on-macos)).
 - `install.sh`: POSIX sh, published with each release; the README's install commands pipe it
   from `curl` into `sh`. It downloads from the release `IKEWARD_VERSION` names, or the latest, found
-  once. It installs the machine's binary as `/usr/local/sbin/ikeward`, checked against
-  `ikeward.sha256` and run for its version first.
+  once. It installs the machine's binary, Linux's or macOS's on arm64, as
+  `/usr/local/sbin/ikeward`, checked against `ikeward.sha256` by `sha256sum` or `shasum` and run for
+  its version first. `IKEWARD_RELEASES_URL` stands in for GitHub's releases, over HTTP too, for a
+  test.
 - `docs/`: what the README leaves out, a page per topic. The pages cover the checks and the
   watchdog, the routing and the NAT rule, the profile, building and testing, the gates, and
   maintaining: pull requests, a fork's, and releases.
