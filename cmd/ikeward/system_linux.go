@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"io"
 	"os"
 
@@ -91,4 +92,16 @@ func commands(sys system) []*cobra.Command {
 func (s system) installer(command *cobra.Command, dryRun bool) install.System {
 	return install.System{OS: s.os, Files: s.files, Runner: s.runner, Tables: s.nat,
 		Network: s.network, Charon: s.charon, Out: command.OutOrStdout(), DryRun: dryRun}
+}
+
+// status is the checks' view of s.
+func (s system) status() status.System {
+	return status.System{Tunnel: s.tunnel, Network: s.network, Resolver: s.resolver,
+		Runner: s.runner, Files: s.files, NAT: s.nat}
+}
+
+// checkStatus is what status's checks find. Linux's VPN is on from boot, so the report holds the
+// results alone.
+func (s system) checkStatus(ctx context.Context) (status.Report, error) {
+	return status.Report{Results: s.status().Check(ctx)}, nil
 }

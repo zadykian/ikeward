@@ -65,12 +65,11 @@ To see them, and the ranges learned:
   nft list table ip ` + routing.NATTable + `
   cat ` + routing.Learned
 
-// The rules, the routing table and the floors' metric, as routingLong shows them.
+// The rules and the routing table, as routingLong shows them.
 var (
-	rule0       = routing.Rules[0].String()
-	rule1       = routing.Rules[1].String()
-	table       = strconv.Itoa(files.Table)
-	floorMetric = strconv.Itoa(routing.FloorMetric)
+	rule0 = routing.Rules[0].String()
+	rule1 = routing.Rules[1].String()
+	table = strconv.Itoa(files.Table)
 )
 
 // newRouting is ikeward routing.

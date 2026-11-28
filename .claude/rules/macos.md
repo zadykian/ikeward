@@ -22,11 +22,13 @@ what one system alone compiles from what both do.
 
 - A file that Linux alone compiles takes a `_linux.go` name, and its tests `_linux_test.go`. They
   are `internal/host`'s netlink, nftables and `bindTo`, and `cmd/ikeward`'s commands but
-  `install`. A file that darwin alone compiles takes `_darwin.go`.
+  `install` and `status`. A file that darwin alone compiles takes `_darwin.go`.
 - `cmd/ikeward` wires each system in `system_linux.go` and `system_darwin.go`: its `system`,
-  `live()`, `commands` and `installer`. darwin's `system` holds those of Linux's fields that macOS
-  has, so that the shared code reads either. `root.go`, `main.go`, `main_test.go`, `system.go`,
-  `install.go` and `flags.go` are shared.
+  `live()`, `commands`, `installer` and `checkStatus`. darwin's `system` holds those of Linux's
+  fields that macOS has, so that the shared code reads either, and `checks`, a `status.MacOS`.
+  `root.go`, `main.go`, `main_test.go`, `system.go`, `install.go`, `flags.go` and `status.go` are
+  shared. `system.os` picks macOS's help, in `install_macos.go` and `status_macos.go`, which have
+  no build tag, so that Linux's tests read it.
 - Logic that needs no system call goes in a file with no build tag, tested on Linux with fakes. A
   `_darwin.go` file holds the calls that darwin alone compiles.
 - A name that one system's files alone use lives in that system's files: golangci-lint's `unused`
@@ -43,7 +45,8 @@ what one system alone compiles from what both do.
   leaves a file without that line, which passes status where it names the resolver.
 - `Launchd` runs charon as ikeward's job by `launchctl bootstrap system PLIST` and
   `bootout system/LABEL`. Its state is `print system/LABEL`'s exit status, 0 or 113, and VICI's
-  answer. print's text is no interface, as launchctl(1) says.
+  answer. print's text is no interface, as launchctl(1) says. It runs `/bin/launchctl`: root's PATH
+  under `sudo` is the user's.
 - `Stop` is `/var/run/ikeward.stopping`, which off writes before it ends the SA and removes after
   the bootout. updown's `Stops` reads it where set, in systemctl's place. Tests fake `Stops`.
 - `RouteTable` is macOS's one table, through `route(8)`, which holds one route to a prefix at most.
@@ -68,6 +71,21 @@ what one system alone compiles from what both do.
   macOS's `install`.
 - `Utuns`, `ResolverFiles`, `Launchd`, `Stop` and `RouteTable` have no build tag: their tests run
   on Linux, on fakes and a temporary directory.
+
+## install and status on macOS
+
+- `install` takes Linux's flags, needs Homebrew's charon, `files.MacOSCharon`, and at least one
+  `--floor`. It installs no package and takes no step: it makes the directories and writes the
+  files and records. `ikeward on` starts charon.
+- `status` on macOS runs as root, and refuses another user. `status.MacOS.Check` asks launchd for
+  the job and charon for an answer first. Off is no job and no charon. Nothing of on's may be
+  left: no reject route at a floor of the settings, whose owner the table does not tell, and no
+  file of ikeward's in `/etc/resolver`. Then `status` exits 5. A leftover, a dead charon, a
+  charon with no job or no IKE SA is neither, and says what to run.
+- On, the checks are the IKE SA, the CHILD SA, the address on a utun, the floors, the grants'
+  routes, the resolver out of that utun, and `/etc/resolver`'s files. A grant outside every floor
+  of the settings fails, as updown routes a grant inside a floor alone.
+- `watchdog`, `routing`, `updown` and `uninstall` are Linux's.
 
 ## The checks
 

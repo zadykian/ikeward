@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"io"
+	"strconv"
 
 	"github.com/spf13/cobra"
 
@@ -11,7 +13,10 @@ import (
 	"github.com/zadykian/ikeward/internal/status"
 )
 
-// statusLong is a variable, as it shows the floors' metric from routing.
+// floorMetric is the floors' metric, as the help shows it.
+var floorMetric = strconv.Itoa(routing.FloorMetric)
+
+// statusLong is status's help on Linux, a variable, as it shows the floors' metric.
 var statusLong = `Check the VPN as the watchdog does, and change nothing. status
 prints a line per check, ok or FAIL, with what it found:
 
@@ -56,28 +61,52 @@ strongSwan's socket and read nftables.`
 
 // newStatus is ikeward status.
 func newStatus(sys system) *cobra.Command {
+	long := statusLong
+	if sys.os == files.MacOS {
+		long = macOSStatusLong
+	}
 	return &cobra.Command{
 		Use:   "status",
 		Short: "Check the VPN, and change nothing",
-		Long:  statusLong,
+		Long:  long,
 		Args:  noArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			results := sys.status().Check(command.Context())
-			for _, r := range results {
-				if _, err := fmt.Fprintln(command.OutOrStdout(), r); err != nil {
+			if sys.os == files.MacOS {
+				err := sys.asRoot("status", "asks launchd and charon, which only root may")
+				if err != nil {
 					return err
 				}
 			}
-			if failed := status.Failed(results); failed > 0 {
-				return fmt.Errorf("%d of %d checks failed", failed, len(results))
+			report, err := sys.checkStatus(command.Context())
+			if err != nil {
+				return err
 			}
-			return nil
+			return printStatus(command.OutOrStdout(), report)
 		},
 	}
 }
 
-// status is the checks' view of s.
-func (s system) status() status.System {
-	return status.System{Tunnel: s.tunnel, Network: s.network, Resolver: s.resolver,
-		Runner: s.runner, Files: s.files, NAT: s.nat}
+// printStatus prints report on out: a line per check, or one where the VPN is off. It returns
+// the error its exit status tells: offError where the VPN is off, and another where it's neither
+// on nor off, or a check failed.
+func printStatus(out io.Writer, report status.Report) error {
+	if report.Off {
+		if _, err := fmt.Fprintf(out, "the VPN is off: launchd holds no job %s, and ikeward on "+
+			"left nothing\n", files.MacOSLabel); err != nil {
+			return err
+		}
+		return offError{}
+	}
+	for _, r := range report.Results {
+		if _, err := fmt.Fprintln(out, r); err != nil {
+			return err
+		}
+	}
+	if report.Neither != "" {
+		return fmt.Errorf("the VPN is neither on nor off: %s", report.Neither)
+	}
+	if failed := status.Failed(report.Results); failed > 0 {
+		return fmt.Errorf("%d of %d checks failed", failed, len(report.Results))
+	}
+	return nil
 }

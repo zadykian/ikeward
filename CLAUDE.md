@@ -70,7 +70,8 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
   The floor check reads table 220 through netlink, wants a floor for each range `routing.Floors`
   names, and lists those `routing.Learned` records. Last, the NAT check reads `ip ikeward`, and its
   counter, and says what a forwarded network loses only on a `routing.Missing`. Tests fake `Tunnel`,
-  `Network`, `Resolver`, `Runner`, `Files` and `NAT`.
+  `Network`, `Resolver`, `Runner`, `Files` and `NAT`. On macOS, `MacOS.Check` tells on, off or
+  neither first, as [macos.md](.claude/rules/macos.md) says.
 - `internal/watchdog`: `watchdog`, status's checks. Where the rule, floor or NAT check fails, it
   makes that part again as `routing` does, logs it and checks again; where the kernel refuses, it
   goes on, then fails itself. Where a check fails that a restart can mend, it runs
@@ -187,7 +188,8 @@ Each rule links where its reason lives: a docs page, a comment or a CI job.
 - Only `main` exits: every error carries up to it ([main.go](cmd/ikeward/main.go),
   [the watchdog](docs/status.md#the-watchdog)). A mistake on the command line exits 2, a
   failure of the watchdog's own 3, which its service, unlike 1, counts as a failure; any other
-  error 1. A change that `install --exit-code` reports exits 4, and `main` prints nothing of it.
+  error 1. A change that `install --exit-code` reports exits 4, and `status` on macOS exits 5 where
+  the VPN is off. `main` prints nothing of either.
 - `CGO_ENABLED=0`, for linux/amd64 and linux/arm64, and darwin/arm64, which `make vet` and
   `make golangci-lint` check too (the [Makefile](Makefile)'s `build` and `vet`).
 - `make build`'s names, `ikeward-linux-ARCH` and `ikeward.sha256`, change only together with

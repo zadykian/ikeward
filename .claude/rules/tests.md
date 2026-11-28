@@ -45,8 +45,8 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
 - `internal/files/testdata` holds the files `Generate` must write, compared byte for byte.
   `go test ./internal/files -update` rewrites them.
 - The command line's tests check each exit status. A mistake on the command line exits 2, a
-  failure of the watchdog's own 3, a change that `install --exit-code` reports 4, and any other
-  error 1.
+  failure of the watchdog's own 3, and a change that `install --exit-code` reports 4. The VPN off
+  at `status` on macOS exits 5, and any other error 1.
 
 ## Where a test goes
 
@@ -64,7 +64,9 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
   program. `steps_linux_test.go`, install again: the steps due, `--all-steps`, and `--exit-code`'s
   statuses. `flags_linux_test.go`, install's flags, their mistakes, and the floors that hold the VPN
   server's address. `password_linux_test.go`, the `.p12`'s password. `status_linux_test.go`,
-  `watchdog_linux_test.go`, `updown_linux_test.go` and `routing_linux_test.go` cover their commands,
+  `watchdog_linux_test.go`, `updown_linux_test.go` and `routing_linux_test.go` cover their commands.
+  `install_macos_test.go` covers install on a fake macOS, and `status_test.go` status's report, its
+  exit statuses and macOS's help,
   and `fake_linux_test.go` the fake system. `fake_test.go` holds the fake terminal and resolver,
   which both systems' tests share. `fixture_test.go` writes the profile's files, and
   `fixture_linux_test.go` gives install's arguments and reads what it wrote.

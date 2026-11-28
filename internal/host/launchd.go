@@ -33,6 +33,10 @@ type JobState struct {
 	Silent error
 }
 
+// launchctlProgram is launchctl by its path, so that the PATH of the user whose sudo runs ikeward
+// as root, which Homebrew's may head, picks no other.
+const launchctlProgram = "/bin/launchctl"
+
 // noSuchJob is launchctl's exit status where the domain holds no job of the label: "Could not
 // find service".
 const noSuchJob = 113
@@ -47,7 +51,7 @@ type exitCoder interface {
 // Bootstrap loads the job of the plist at plist into the system domain. Its RunAtLoad starts
 // charon.
 func (l Launchd) Bootstrap(plist string) error {
-	if _, err := l.Runner.Run("launchctl", "bootstrap", "system", plist); err != nil {
+	if _, err := l.Runner.Run(launchctlProgram, "bootstrap", "system", plist); err != nil {
 		return fmt.Errorf("launchctl bootstrap system %s: %w", plist, err)
 	}
 	return nil
@@ -60,7 +64,7 @@ func (l Launchd) Bootout(label string) (bool, error) {
 	if err != nil || !loaded {
 		return false, err
 	}
-	if _, err := l.Runner.Run("launchctl", "bootout", "system/"+label); err != nil {
+	if _, err := l.Runner.Run(launchctlProgram, "bootout", "system/"+label); err != nil {
 		return false, fmt.Errorf("launchctl bootout system/%s: %w", label, err)
 	}
 	return true, nil
@@ -69,7 +73,7 @@ func (l Launchd) Bootout(label string) (bool, error) {
 // Loaded is whether the system domain holds the job labelled label: whether print exits 0, or
 // noSuchJob. Any other failure is an error.
 func (l Launchd) Loaded(label string) (bool, error) {
-	_, err := l.Runner.Run("launchctl", "print", "system/"+label)
+	_, err := l.Runner.Run(launchctlProgram, "print", "system/"+label)
 	if err == nil {
 		return true, nil
 	}
