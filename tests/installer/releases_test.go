@@ -9,18 +9,18 @@ import (
 	"testing"
 )
 
-// arches are those the releases publish ikeward for, as they name the binaries:
-// ikeward-linux-ARCH.
-var arches = []string{"amd64", "arm64"}
+// platforms are those the releases publish ikeward for, as they name the binaries:
+// ikeward-OS-ARCH.
+var platforms = []string{"linux-amd64", "linux-arm64", "darwin-arm64"}
 
-// fakeBinary is the script a release of version serves as ikeward for arch. It prints
+// fakeBinary is the script a release of version serves as ikeward for platform. It prints
 // "ikeward version VERSION" for --version, as ikeward does, and fails for anything else.
-func fakeBinary(version, arch string) string {
-	return "#!/bin/sh\n# ikeward-linux-" + arch + "\n[ \"$*\" = --version ] || exit 2\n" +
+func fakeBinary(version, platform string) string {
+	return "#!/bin/sh\n# ikeward-" + platform + "\n[ \"$*\" = --version ] || exit 2\n" +
 		"echo 'ikeward version " + version + "'\n"
 }
 
-// publish makes a release of version at tag: a binary for each architecture, and ikeward.sha256
+// publish makes a release of version at tag: a binary for each platform, and ikeward.sha256
 // listing them as make build does. At latest, it makes the release at vVERSION the latest one.
 func (in *installer) publish(t *testing.T, tag, version string) {
 	t.Helper()
@@ -29,8 +29,8 @@ func (in *installer) publish(t *testing.T, tag, version string) {
 		in.makeLatest(t, tag)
 	}
 	var sums strings.Builder
-	for _, arch := range arches {
-		name, content := "ikeward-linux-"+arch, fakeBinary(version, arch)
+	for _, platform := range platforms {
+		name, content := "ikeward-"+platform, fakeBinary(version, platform)
 		in.write(t, tag, name, content)
 		fmt.Fprintf(&sums, "%x  %s\n", sha256.Sum256([]byte(content)), name)
 	}

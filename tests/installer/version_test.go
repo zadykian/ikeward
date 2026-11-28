@@ -20,7 +20,7 @@ func TestInstallVersion(t *testing.T) {
 				"/ikeward\n"}); got != want {
 				t.Fatalf("got %+v, want %+v", got, want)
 			}
-			checkInstalled(t, in.dir, fakeBinary("0.1.0", "amd64"))
+			checkInstalled(t, in.dir, fakeBinary("0.1.0", "linux-amd64"))
 			if asked, want := in.asked(t), downloads("v0.1.0", in.dir); !slices.Equal(asked,
 				want) {
 				t.Errorf("curl was asked for %q, want %q", asked, want)

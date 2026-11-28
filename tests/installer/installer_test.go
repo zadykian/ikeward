@@ -91,10 +91,17 @@ func newInstaller(t *testing.T) *installer {
 		"id": fakeID} {
 		in.fake(t, name, script)
 	}
-	// The real tools the installer and the fake curl run.
-	for _, name := range []string{"awk", "cat", "chmod", "mkdir", "mktemp", "mv", "rm",
-		"sha256sum"} {
+	// The real tools the installer and the fake curl run, and each tool of sums the host has.
+	for _, name := range []string{"awk", "cat", "chmod", "find", "mkdir", "mktemp", "mv", "rm"} {
 		in.link(t, name)
+	}
+	for _, name := range sums {
+		if _, err := exec.LookPath(name); err == nil {
+			in.link(t, name)
+		}
+	}
+	if !in.has("sha256sum") && !in.has("shasum") {
+		t.Fatalf("neither of %q is installed", sums)
 	}
 	return in
 }
@@ -136,6 +143,16 @@ func (in *installer) fake(t *testing.T, name, script string) {
 	in.faked[name] = true
 }
 
+// sums are the tools install.sh takes a checksum by, the first that its PATH holds: macOS has
+// shasum alone.
+var sums = []string{"sha256sum", "shasum"}
+
+// has tells whether the installer's PATH holds the tool name.
+func (in *installer) has(name string) bool {
+	_, err := os.Lstat(filepath.Join(in.tools, name))
+	return err == nil
+}
+
 // remove takes the tool name off the installer's PATH.
 func (in *installer) remove(t *testing.T, name string) {
 	t.Helper()
@@ -149,8 +166,8 @@ func (in *installer) remove(t *testing.T, name string) {
 func (in *installer) run(t *testing.T, shell, script string, env map[string]string) result {
 	t.Helper()
 	vars := map[string]string{
-		"PATH": in.tools, "FAKE_ROOT": in.root, "FAKE_RELEASES": in.releases,
-		"FAKE_CURL_LOG": in.log, "FAKE_TOOL_LOG": in.toolLog,
+		"PATH": in.tools, "IKEWARD_PATH": in.tools, "FAKE_ROOT": in.root,
+		"FAKE_RELEASES": in.releases, "FAKE_CURL_LOG": in.log, "FAKE_TOOL_LOG": in.toolLog,
 		"FAKE_UNAME_S": "Linux", "FAKE_UNAME_M": "x86_64", "FAKE_UID": "0",
 		"IKEWARD_INSTALL_DIR": in.dir,
 	}

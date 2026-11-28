@@ -1,6 +1,7 @@
 package installer
 
 import (
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -21,7 +22,7 @@ func TestInstall(t *testing.T) {
 			if got != want {
 				t.Fatalf("got %+v, want %+v", got, want)
 			}
-			checkInstalled(t, in.dir, fakeBinary("0.2.0", "amd64"))
+			checkInstalled(t, in.dir, fakeBinary("0.2.0", "linux-amd64"))
 			wantAsked := append([]string{askedLatest}, downloads("v0.2.0", in.dir)...)
 			if asked := in.asked(t); !slices.Equal(asked, wantAsked) {
 				t.Errorf("curl was asked for\n%s\nwant\n%s", strings.Join(asked, "\n"),
@@ -45,22 +46,24 @@ func TestInstallAgain(t *testing.T) {
 	if got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
-	checkInstalled(t, in.dir, fakeBinary("0.3.0", "amd64"))
+	checkInstalled(t, in.dir, fakeBinary("0.3.0", "linux-amd64"))
 }
 
-// The binary is the one for the machine's processor. Another system, or another processor, is
-// refused before curl runs.
+// The binary is the one for the machine's system and processor: Linux on either, or macOS on
+// arm64. Another system, or another processor, is refused before curl runs.
 func TestInstallPlatforms(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
-		system, machine string
-		arch, refusal   string
+		system, machine   string
+		platform, refusal string
 	}{
-		{"Linux", "x86_64", "amd64", ""},
-		{"Linux", "amd64", "amd64", ""},
-		{"Linux", "aarch64", "arm64", ""},
-		{"Linux", "arm64", "arm64", ""},
-		{"Darwin", "arm64", "", "ikeward is released for Linux, not Darwin"},
+		{"Linux", "x86_64", "linux-amd64", ""},
+		{"Linux", "amd64", "linux-amd64", ""},
+		{"Linux", "aarch64", "linux-arm64", ""},
+		{"Linux", "arm64", "linux-arm64", ""},
+		{"Darwin", "arm64", "darwin-arm64", ""},
+		{"Darwin", "x86_64", "", "ikeward is released for macOS on arm64 alone, not x86_64"},
+		{"FreeBSD", "amd64", "", "ikeward is released for Linux and macOS, not FreeBSD"},
 		{"Linux", "riscv64", "", "ikeward is released for x86_64 and aarch64, not riscv64"},
 	} {
 		t.Run(test.system+" "+test.machine, func(t *testing.T) {
@@ -80,9 +83,30 @@ func TestInstallPlatforms(t *testing.T) {
 			if got.code != 0 {
 				t.Fatalf("got %+v", got)
 			}
-			checkInstalled(t, in.dir, fakeBinary("0.2.0", test.arch))
+			checkInstalled(t, in.dir, fakeBinary("0.2.0", test.platform))
 		})
 	}
+}
+
+// Where the PATH holds no sha256sum, as on macOS, shasum takes the checksum.
+func TestInstallShasum(t *testing.T) {
+	t.Parallel()
+	in := newInstaller(t)
+	if !in.has("shasum") {
+		t.Skip("shasum is not installed")
+	}
+	if in.has("sha256sum") {
+		in.remove(t, "sha256sum")
+	}
+	in.publish(t, "latest", "0.2.0")
+	got := in.run(t, "sh", installScript(t), map[string]string{
+		"FAKE_UNAME_S": "Darwin", "FAKE_UNAME_M": "arm64",
+	})
+	want := result{stdout: "installed ikeward version 0.2.0 as " + in.dir + "/ikeward\n"}
+	if got != want {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+	checkInstalled(t, in.dir, fakeBinary("0.2.0", "darwin-arm64"))
 }
 
 // Only root may install ikeward, which runs as root: any other user is refused before curl runs.
@@ -118,5 +142,52 @@ func TestInstallDefaultDir(t *testing.T) {
 	want := []string{askedLatest, downloads("v0.2.0", in.dir)[0]}
 	if asked := in.asked(t); !slices.Equal(asked, want) {
 		t.Errorf("curl was asked for %q, want %q", asked, want)
+	}
+}
+
+// The installer runs the system's tools alone, whatever PATH it gets. Under sudo on a Mac, PATH
+// puts Homebrew's files first, which a user may write and root would run. With no IKEWARD_PATH,
+// a uname on the PATH never runs.
+func TestInstallPath(t *testing.T) {
+	t.Parallel()
+	in := newInstaller(t)
+	in.fake(t, "uname", fakeRefuse)
+	got := in.run(t, "sh", installScript(t), map[string]string{
+		"IKEWARD_PATH": "", "IKEWARD_VERSION": "0.0.1",
+	})
+	refusal := "install.sh: ikeward 0.0.1 was never released: 0.1.0 is the first\n"
+	if want := (result{1, "", refusal}); got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	if refused := in.refused(t); len(refused) != 0 {
+		t.Errorf("the installer ran %q from its PATH", refused)
+	}
+}
+
+// ikeward runs as root from its directory, so one that a group or others may write is refused, as
+// Homebrew leaves /usr/local/sbin on an Intel Mac. The ikeward there stays.
+func TestInstallDirWritable(t *testing.T) {
+	t.Parallel()
+	for _, mode := range []os.FileMode{0o775, 0o757} {
+		t.Run(mode.String(), func(t *testing.T) {
+			t.Parallel()
+			in := newInstaller(t)
+			in.publish(t, "latest", "0.2.0")
+			old := fakeBinary("0.2.0", "linux-amd64")
+			if got := in.run(t, "sh", installScript(t), nil); got.code != 0 {
+				t.Fatalf("the first install: %+v", got)
+			}
+			if err := os.Chmod(in.dir, mode); err != nil {
+				t.Fatal(err)
+			}
+			in.publish(t, "latest", "0.3.0")
+			got := in.run(t, "sh", installScript(t), nil)
+			refusal := "install.sh: " + in.dir +
+				" is writable by its group or others: ikeward runs as root from it\n"
+			if want := (result{1, "", refusal}); got != want {
+				t.Errorf("got %+v, want %+v", got, want)
+			}
+			checkInstalled(t, in.dir, old)
+		})
 	}
 }
