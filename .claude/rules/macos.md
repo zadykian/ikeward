@@ -121,8 +121,8 @@ what one system alone compiles from what both do.
 
 - `make vet` and `make golangci-lint` read the module for the host, then with
   `GOOS=darwin GOARCH=arm64`. That stands on the `go vet` and `golangci-lint run` lines alone,
-  never on `make` or `go run`. `make lint-file` lints darwin too, and `govulncheck` and `licenses`
-  take darwin/arm64 beside `PLATFORMS`.
+  never on `make` or `go run`. `make lint-file` lints darwin too. `PLATFORMS` holds darwin/arm64,
+  which `make build` and `govulncheck` take, and `licenses` and `notices` read darwin's modules.
 - `GOOS=darwin GOARCH=arm64 go vet ./...` compiles darwin's files and their tests on Linux, and
   runs none. CI's `macos` job, on macOS on arm64, is the one place where they run.
 - `tests/macos` runs `route(8)`, launchd, charon and swanctl on that runner, as root: the one test

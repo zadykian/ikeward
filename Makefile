@@ -1,9 +1,8 @@
 # The version make build stamps into ikeward.
 VERSION ?= dev
-# ikeward's targets are linux/amd64, linux/arm64 and darwin/arm64. make build builds those of
-# PLATFORMS, as dist/ikeward-linux-ARCH. vet, golangci-lint, govulncheck and licenses check
-# darwin/arm64 too, and CI's macos job tests it.
-PLATFORMS = linux/amd64 linux/arm64
+# ikeward's targets, which make build builds as dist/ikeward-OS-ARCH. vet, golangci-lint,
+# govulncheck and licenses check each system, and CI's macos job tests darwin/arm64.
+PLATFORMS = linux/amd64 linux/arm64 darwin/arm64
 BUILD = CGO_ENABLED=0 go build -trimpath -ldflags '-X main.version=$(VERSION)'
 # The files that sizecheck, vale, lychee and rumdl check, every one when empty:
 # make vale FILES='README.md'. make stops on one that is not a file, which sizecheck would pass
@@ -35,6 +34,14 @@ GOVULNCHECK = go run golang.org/x/vuln/cmd/govulncheck@v1.8.0
 # (docs/checks.md).
 GO_LICENSES = go run -exec 'env $(1)' github.com/google/go-licenses/v2@v2.0.1
 LICENSES = Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,MIT
+# An awk program that prints the notices of its second file whose modules its first lacks. Each
+# notice that tools/notices.tmpl writes opens with a blank line, then rule, a line of 80 =, then
+# the module's name and version, which tell the modules apart.
+NEW_NOTICES = NR == FNR { if (last == rule) seen[$$0]; last = $$0; next } \
+	$$0 == rule { getline name; keep = !(name in seen); blank = 0; \
+		if (keep) printf "\n%s\n%s\n", rule, name; next } \
+	$$0 == "" { blank++; next } \
+	keep { for (; blank > 0; blank--) print ""; print }
 # The command of the gates that run tools/denycheck. CI's workflows run make with DENYCHECK=true,
 # a command that does nothing, and denycheck in steps of their own, which alone get the secret
 # DENYLIST: no test or tool that make runs sees it (docs/checks.md).
@@ -136,13 +143,13 @@ rumdl:
 		tools/run rumdl check --no-cache --deny-config-warnings "$$@"; }
 
 # A finding fails where ikeward calls the vulnerable function, or where a build of ikeward holds its
-# package: one for each of PLATFORMS, as make build makes them, and one for darwin/arm64. A
-# finding in a module ikeward requires alone is printed without failing, as GO-2026-5932 in
-# golang.org/x/crypto/openpgp is: go-pkcs12 requires x/crypto for pbkdf2.
+# package: one for each of PLATFORMS, as make build makes them. A finding in a module ikeward
+# requires alone is printed without failing, as GO-2026-5932 in golang.org/x/crypto/openpgp is:
+# go-pkcs12 requires x/crypto for pbkdf2.
 govulncheck:
 	$(GOVULNCHECK) -show verbose ./...
 	tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
-		for platform in $(PLATFORMS) darwin/arm64; do \
+		for platform in $(PLATFORMS); do \
 			GOOS=$${platform%/*} GOARCH=$${platform#*/} \
 				$(BUILD) -o "$$tmp/ikeward-$${platform%/*}-$${platform#*/}" ./cmd/ikeward && \
 			$(GOVULNCHECK) -mode binary -scan package \
@@ -218,12 +225,19 @@ build:
 	cp install.sh dist/
 
 # dist/third-party-notices.txt, which each release publishes: the license of each module that a
-# build of ikeward holds, then Go's own, for its standard library.
+# build of ikeward holds, Linux's, then each that darwin/arm64's alone holds. Then Go's own, for its
+# standard library.
 notices:
 	mkdir -p dist
 	$(call GO_LICENSES,GOOS=linux) report ./cmd/ikeward --ignore github.com/zadykian/ikeward \
-		--template tools/notices.tmpl >dist/third-party-notices.txt.tmp
-	{ printf '%080d\n' 0 | tr 0 = && \
+		--template tools/notices.tmpl >dist/linux-notices.tmp
+	$(call GO_LICENSES,GOOS=darwin GOARCH=arm64) report ./cmd/ikeward \
+		--ignore github.com/zadykian/ikeward --template tools/notices.tmpl >dist/darwin-notices.tmp
+	{ cat dist/linux-notices.tmp && \
+		awk -v rule="$$(printf '%080d' 0 | tr 0 =)" '$(NEW_NOTICES)' dist/linux-notices.tmp \
+			dist/darwin-notices.tmp && \
+		printf '%080d\n' 0 | tr 0 = && \
 		printf "Go's standard library %s, BSD-3-Clause\n\n" "$$(go env GOVERSION)" && \
-		cat "$$(go env GOROOT)/LICENSE"; } >>dist/third-party-notices.txt.tmp
+		cat "$$(go env GOROOT)/LICENSE"; } >dist/third-party-notices.txt.tmp
+	rm dist/linux-notices.tmp dist/darwin-notices.tmp
 	mv dist/third-party-notices.txt.tmp dist/third-party-notices.txt

@@ -13,8 +13,9 @@ make test                     # go test -count=1 ./...
 go test -count=1 -run 'TestVersion$' ./cmd/ikeward   # a single test
 go test -count=1 ./tests/installer                  # install.sh, in sh and bash, with a fake curl
 go test -count=1 ./tests/tools                      # the gates' scripts, in scratch repositories
-make build VERSION=X.Y.Z      # in dist: ikeward-linux-amd64 and -arm64, static, stamped X.Y.Z,
-                              #   ikeward.sha256 and install.sh, as a release publishes them
+make build VERSION=X.Y.Z      # in dist: ikeward-linux-amd64 and -arm64, ikeward-darwin-arm64,
+                              #   static, stamped X.Y.Z, ikeward.sha256 and install.sh, as a
+                              #   release publishes them
 make notices                  # dist/third-party-notices.txt, the licenses of what a build holds
 make history                  # gitleaks, profilecheck and denycheck over every ref's history
 make integration              # the VPN end to end in Docker Compose, as CI runs it

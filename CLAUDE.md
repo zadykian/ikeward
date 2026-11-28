@@ -172,7 +172,7 @@ make history                  # gitleaks, profilecheck and denycheck over every 
 go run ./tools/denycheck -stdin NAME <FILE   # an employer's terms in a text, by the list
 go test -count=1 -run 'TestVersion$' ./cmd/ikeward  # a single test
 go test -count=1 ./internal/files -update           # rewrite the files in testdata from Generate
-make build VERSION=X.Y.Z      # dist: ikeward-linux-{amd64,arm64}, ikeward.sha256, install.sh
+make build VERSION=X.Y.Z      # dist: ikeward-OS-ARCH per platform, ikeward.sha256, install.sh
 make notices                  # dist/third-party-notices.txt, as each release publishes it
 make integration              # end to end in Docker Compose; needs the modules ci.yml loads
 # What ikeward reads of a real profile, no secret; .p12 password from IKEWARD_PROFILE_PASSWORD_FILE
@@ -209,7 +209,7 @@ Each rule links where its reason lives: a docs page, a comment or a CI job.
   the VPN is off. `main` prints nothing of either.
 - `CGO_ENABLED=0`, for linux/amd64 and linux/arm64, and darwin/arm64, which `make vet` and
   `make golangci-lint` check too (the [Makefile](Makefile)'s `build` and `vet`).
-- `make build`'s names, `ikeward-linux-ARCH` and `ikeward.sha256`, change only together with
+- `make build`'s names, `ikeward-OS-ARCH` and `ikeward.sha256`, change only together with
   `install.sh`, which relies on them; `install.sh` keeps its name, which the README's install
   commands download (the [Makefile](Makefile)'s `build`,
   [release.yml](.github/workflows/release.yml)).
