@@ -113,6 +113,16 @@ jobs:
         run: >-
           sudo log show --last 20m --style compact --predicate 'process == "charon"' |
           tail -n 300
+      # install's files remain: charon by hand for a few seconds prints what launchd hides.
+      - if: failure()
+        run: |
+          ls /opt/homebrew/opt/strongswan/lib/ipsec/plugins || true
+          sudo env STRONGSWAN_CONF=/etc/ikeward/strongswan.conf \
+              /opt/homebrew/opt/strongswan/libexec/ipsec/charon --debug-dmn 2 --debug-lib 2 &
+          pid=$!
+          sleep 8
+          sudo kill "$pid" || true
+          wait || true
 
   # make integration: the VPN end to end in Docker Compose, between a strongSwan server and a
   # client that runs systemd, on the Ubuntu release the client runs.
