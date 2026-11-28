@@ -260,16 +260,3 @@ func toRoutes(routes []netlink.Route, names map[int]string) []status.Route {
 	}
 	return out
 }
-
-// prefix is n as a prefix, where n is one.
-func prefix(n *net.IPNet) (netip.Prefix, bool) {
-	if n == nil {
-		return netip.Prefix{}, false
-	}
-	addr, ok := netip.AddrFromSlice(n.IP)
-	ones, bits := n.Mask.Size()
-	if !ok || bits == 0 {
-		return netip.Prefix{}, false
-	}
-	return netip.PrefixFrom(addr.Unmap(), ones), true
-}
