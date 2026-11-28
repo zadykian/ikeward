@@ -2,6 +2,7 @@ package install
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -82,6 +83,47 @@ func TestMacOSNeedsStrongSwan(t *testing.T) {
 	want := "cannot read " + files.MacOSCharon + ", Homebrew's charon: permission denied"
 	if err == nil || err.Error() != want {
 		t.Errorf("install returns %v, want %q", err, want)
+	}
+}
+
+// running is the VPN as ikeward on runs it, which records what install hands it.
+type running struct {
+	changed  [][]string
+	settings []files.Settings
+	dryRun   []bool
+	err      error
+}
+
+func (r *running) TakeUp(_ context.Context, changed []string, settings files.Settings,
+	dryRun bool) error {
+	r.changed, r.settings = append(r.changed, changed), append(r.settings, settings)
+	r.dryRun = append(r.dryRun, dryRun)
+	return r.err
+}
+
+// Once it wrote the files, install hands the VPN that runs the paths it changed and the settings,
+// in a dry run too. Its error is install's.
+func TestMacOSInstallWhileOn(t *testing.T) {
+	p := newProfile(t, "client")
+	for _, dryRun := range []bool{false, true} {
+		on := &running{}
+		s := System{OS: files.MacOS, Files: brewed(), Runner: newFakeRunner(), Running: on,
+			Out: &bytes.Buffer{}, DryRun: dryRun}
+		if _, err := s.Install(t.Context(), p, settings); err != nil {
+			t.Fatal(err)
+		}
+		if len(on.changed) != 1 || !slices.Contains(on.changed[0], files.MacOSSettings) ||
+			!slices.Contains(on.changed[0], files.MacOSPlist) || on.dryRun[0] != dryRun ||
+			!slices.Equal(on.settings[0].Floors, settings.Floors) {
+			t.Errorf("dry run %v: the VPN took up %q, %+v, %v", dryRun, on.changed, on.settings,
+				on.dryRun)
+		}
+	}
+	on := &running{err: errors.New("charon did not answer")}
+	s := System{OS: files.MacOS, Files: brewed(), Runner: newFakeRunner(), Running: on,
+		Out: &bytes.Buffer{}}
+	if _, err := s.Install(t.Context(), p, settings); err == nil || err.Error() != on.err.Error() {
+		t.Errorf("install returns %v, want %v", err, on.err)
 	}
 }
 

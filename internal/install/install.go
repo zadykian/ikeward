@@ -113,6 +113,14 @@ type Cert struct {
 	CA, Key bool
 }
 
+// Running is the VPN that runs as install writes, which takes up the files that changed: on
+// macOS, that of ikeward on.
+type Running interface {
+	// TakeUp takes up changed, the paths install wrote or removed, and settings. A dry run says
+	// what it would do.
+	TakeUp(ctx context.Context, changed []string, settings files.Settings, dryRun bool) error
+}
+
 // System is what install and uninstall change.
 type System struct {
 	Files   Files
@@ -120,6 +128,8 @@ type System struct {
 	Tables  Tables
 	Network Network
 	Charon  Charon
+	// Running is the VPN where it runs as install writes, or nil, as on Linux, where take does.
+	Running Running
 	// OS is the system, whose files and records install makes and uninstall removes.
 	OS files.OS
 	// Out is where they say what they do.
@@ -199,10 +209,21 @@ func (s System) Install(ctx context.Context, p *profile.Profile, settings files.
 	if err := s.take(out, plan); err != nil {
 		return changed, err
 	}
+	if err := s.takeUp(ctx, u.changed(), settings); err != nil {
+		return changed, err
+	}
 	if err := s.ended(owed, plan); err != nil {
 		return changed, err
 	}
 	return changed, out.err
+}
+
+// takeUp hands Running, where there is one, changed and settings.
+func (s System) takeUp(ctx context.Context, changed []string, settings files.Settings) error {
+	if s.Running == nil {
+		return nil
+	}
+	return s.Running.TakeUp(ctx, changed, settings, s.DryRun)
 }
 
 // missing returns the packages of the system's that dpkg has not installed; one that dpkg-query
