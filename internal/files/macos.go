@@ -8,8 +8,8 @@ const (
 	// MacOSConf is the whole strongswan.conf that charon and swanctl read on macOS, as
 	// STRONGSWAN_CONF names it, in place of Homebrew's.
 	MacOSConf = MacOSDir + "/strongswan.conf"
-	// MacOSSwanctl is swanctl's directory on macOS, as SWANCTL_DIR names it: its swanctl.conf and
-	// the connection in conf.d.
+	// MacOSSwanctl is swanctl's directory on macOS, as SWANCTL_DIR names it: its swanctl.conf, the
+	// connection in conf.d, and the credentials.
 	MacOSSwanctl = MacOSDir + "/swanctl"
 	// MacOSPlist is launchd's job of charon. Outside /Library/LaunchDaemons, launchd loads it only
 	// where ikeward asks, never at boot.

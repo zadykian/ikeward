@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/zadykian/ikeward/internal/profile"
@@ -60,6 +61,34 @@ func TestCredentials(t *testing.T) {
 	}
 	if !bytes.Contains(generated[0].Data, []byte("certs = a_client.2-cert.pem\n")) {
 		t.Errorf("the connection names another certificate:\n%s", generated[0].Data)
+	}
+}
+
+// On macOS, the credentials are Linux's, under MacOSSwanctl, and root's alone.
+func TestCredentialsMacOS(t *testing.T) {
+	p, err := profile.Parse(profiletest.Files(t, "client", ""), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	linux, err := Credentials(Linux, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	macOS, err := Credentials(MacOS, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(macOS) != len(linux) {
+		t.Fatalf("%d files, want %d", len(macOS), len(linux))
+	}
+	for i, f := range macOS {
+		path := strings.Replace(linux[i].Path, "/etc/swanctl/", MacOSSwanctl+"/", 1)
+		if f.Path != path || f.Mode != 0o600 {
+			t.Errorf("file %d: %s, mode %04o; want %s, mode 0600", i, f.Path, f.Mode, path)
+		}
+		if !bytes.Equal(f.Data, linux[i].Data) {
+			t.Errorf("%s holds another credential than %s", f.Path, linux[i].Path)
+		}
 	}
 }
 

@@ -4,6 +4,8 @@ paths:
   - "**/*_darwin_test.go"
   - "**/*_linux.go"
   - "**/*_linux_test.go"
+  - "internal/files/macos*.go"
+  - "internal/files/testdata/macos/**"
   - "Makefile"
   - ".github/workflows/ci.yml"
 ---
@@ -36,3 +38,16 @@ what one system alone compiles from what both do.
 - `tests/installer` skips on macOS, which has no `sha256sum`.
 - macOS caps a Unix socket's path at 104 bytes, which a path under its `TMPDIR` can pass. A test's
   socket goes under a short directory of `/tmp`, as the fake charon's does.
+
+## macOS's files
+
+- `internal/files` gives macOS its own set: `Generate` and `Credentials` take `files.MacOS`. The
+  files are root's, under `files.MacOSDir`, `/etc/ikeward`, never in `/opt/homebrew/etc`, the
+  user's. They are the whole `strongswan.conf`, `swanctl/swanctl.conf`, Linux's connection
+  without `if_id`, the credentials, each `0600`, and launchd's `charon.plist`.
+- charon reads them by `STRONGSWAN_CONF`, and swanctl by it and `SWANCTL_DIR`. Both dial VICI at
+  `files.MacOSSocket`, which `strongswan.conf` sets for each. The job, `files.MacOSLabel`, runs
+  Homebrew's charon by its `opt` link, starts as launchd loads it, and is never kept alive. Its
+  plist lies outside `/Library/LaunchDaemons`, so nothing loads it at boot.
+- `strongswan.conf` sets `charon.load` to `files.macOSPlugins`, without stroke and osx-attr. A
+  `load = no` per plugin does nothing without `load_modular`: charon would take Homebrew's list.
