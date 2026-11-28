@@ -11,9 +11,6 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
-
-	"github.com/zadykian/ikeward/internal/files"
-	"github.com/zadykian/ikeward/internal/host"
 )
 
 // version is what --version prints; make build sets it with -ldflags.
@@ -24,23 +21,6 @@ func main() {
 	if err := run(os.Args[1:], live()); err != nil {
 		fmt.Fprint(os.Stderr, message(err))
 		os.Exit(exitStatus(err))
-	}
-}
-
-// live is the system ikeward runs on.
-func live() system {
-	return system{
-		stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr,
-		terminal: host.Terminal{File: os.Stdin},
-		files:    host.Root("/"), runner: host.Commands{},
-		tunnel: host.VICI{Socket: host.VICISocket}, charon: host.VICI{Socket: host.VICISocket},
-		network:  host.Netlink{},
-		resolver: host.DNS{Link: files.Link},
-		clock:    host.Clock{}, route: host.Netlink{}, nat: host.NAT{}, env: os.Getenv,
-		euid:         os.Geteuid,
-		runsAs:       host.RunsAs,
-		names:        host.Names{},
-		updownTunnel: host.VICI{Socket: host.VICISocket, NoBlock: true},
 	}
 }
 

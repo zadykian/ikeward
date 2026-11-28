@@ -7,9 +7,13 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
+	"os"
 	"strings"
 
+	"github.com/spf13/cobra"
+
 	"github.com/zadykian/ikeward/internal/files"
+	"github.com/zadykian/ikeward/internal/host"
 	"github.com/zadykian/ikeward/internal/install"
 	"github.com/zadykian/ikeward/internal/routing"
 	"github.com/zadykian/ikeward/internal/status"
@@ -136,4 +140,27 @@ func firstLine(r io.Reader) (string, error) {
 		return "", fmt.Errorf("cannot read standard input: %w", err)
 	}
 	return strings.TrimSuffix(strings.TrimSuffix(string(line), "\n"), "\r"), nil
+}
+
+// live is the system ikeward runs on.
+func live() system {
+	return system{
+		stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr,
+		terminal: host.Terminal{File: os.Stdin},
+		files:    host.Root("/"), runner: host.Commands{},
+		tunnel: host.VICI{Socket: host.VICISocket}, charon: host.VICI{Socket: host.VICISocket},
+		network:  host.Netlink{},
+		resolver: host.DNS{Link: files.Link},
+		clock:    host.Clock{}, route: host.Netlink{}, nat: host.NAT{}, env: os.Getenv,
+		euid:         os.Geteuid,
+		runsAs:       host.RunsAs,
+		names:        host.Names{},
+		updownTunnel: host.VICI{Socket: host.VICISocket, NoBlock: true},
+	}
+}
+
+// commands are a server's: install, uninstall, status, watchdog, updown and routing.
+func commands(sys system) []*cobra.Command {
+	return []*cobra.Command{newInstall(sys), newUninstall(sys), newStatus(sys), newWatchdog(sys),
+		newUpdown(sys), newRouting(sys)}
 }
