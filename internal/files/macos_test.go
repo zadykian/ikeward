@@ -64,7 +64,7 @@ func TestMacOSConf(t *testing.T) {
 		t.Errorf("%s holds %v, want %v", MacOSConf, got, want)
 	}
 	plugins := strings.Fields(load)
-	for _, name := range []string{"vici", "updown", "openssl"} {
+	for _, name := range []string{"vici", "updown", "openssl", "kernel-pfkey", "kernel-pfroute"} {
 		if !slices.Contains(plugins, name) {
 			t.Errorf("charon.load is %q, which lacks %s", load, name)
 		}

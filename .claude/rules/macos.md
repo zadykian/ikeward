@@ -141,8 +141,10 @@ what one system alone compiles from what both do.
   `files.MacOSSocket`, which `strongswan.conf` sets for each. The job, `files.MacOSLabel`, runs
   Homebrew's charon by its `opt` link, starts as launchd loads it, and is never kept alive. Its
   plist lies outside `/Library/LaunchDaemons`, so nothing loads it at boot.
-- `strongswan.conf` sets `charon.load` to `files.macOSPlugins`, without stroke and osx-attr. A
-  `load = no` per plugin does nothing without `load_modular`: charon would take Homebrew's list.
+- `strongswan.conf` sets `charon.load` to `files.macOSPlugins`: the plugins of Homebrew's build,
+  kernel-pfkey and kernel-pfroute among them, without stroke and osx-attr. A `load = no` per
+  plugin does nothing without `load_modular`: charon would take Homebrew's list. Without
+  kernel-pfkey, charon stops at start, and its VICI socket is left with no listener.
 - The records, `settings` among them, lie under `files.MacOSRecords`, `/var/db/ikeward`, in place
   of Linux's `/var/lib/ikeward`, which macOS lacks. `files.MacOSSettings` is `settings`' place.
   `install.System`'s `OS` picks the records: macOS keeps `installed` and `pending-steps` alone.
