@@ -70,8 +70,9 @@ what one system alone compiles from what both do.
   LAN subnet is. A socket bound to an uplink skips a gateway route, a floor too, by XNU's source,
   untried. A pf rule would close both. None is here.
 - `route(8)` runs by `/sbin/route`: root's PATH under `sudo` is the user's.
-- Not `route change`, whose effect on a reject flag `tests/macos` logs alone, and not a routing
-  socket, so that a person can run `route(8)` again.
+- Not `route change`, which kept a floor's reject flag on the runner (`-interface lo0` left a
+  reject route, `tests/macos` logs it), and not a routing socket, so that a person can run
+  `route(8)` again.
 - A /32 has no halves, so `routing.MacOSFloorRefusal` refuses a /32 floor, and names its /31, for
   macOS's `install`.
 - `Utuns`, `ResolverFiles`, `Launchd`, `Stop` and `RouteTable` have no build tag: their tests run

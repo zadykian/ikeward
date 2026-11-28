@@ -139,7 +139,7 @@ refuses root. It copies the build to `/usr/local/sbin/ikeward`, and runs the tes
 
 - `route(8)` makes a floor in macOS's one table. `RouteTable` routes a range's halves over it, on
   `lo0` in a utun's place, and removes them, which leaves the floor;
-- `route change` over a floor keeps or drops its reject flag, which the test logs;
+- `route change` over a floor keeps its reject flag, as the runner showed, and the test logs it;
 - `install` writes the files from a profile made for the test, with the `.p12`'s password on
   standard input. Its server is an address that nothing answers at;
 - `on` starts charon as launchd's job, charon answers on VICI, and `swanctl --list-conns` names
