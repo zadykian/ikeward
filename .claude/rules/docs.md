@@ -25,7 +25,7 @@ What each document holds. How to write them is in the `writing` skill and [writi
   - [macos-trial.md](../../docs/macos-trial.md): the script that tries ikeward on a real Mac, what
     to have ready, and what each of its seven trials passes on.
   - [development.md](../../docs/development.md): the commands, the installer's tests, the
-    integration test, and the test that shows what ikeward reads of a profile.
+    integration test, the test on macOS, and the test that shows what ikeward reads of a profile.
   - [checks.md](../../docs/checks.md): each gate of `make lint`, Claude Code's hooks, how a
     finding is settled, an employer's terms and the history job. Then Vale on Go comments, the
     licenses, govulncheck, what gitleaks cannot read, and each file's gates.

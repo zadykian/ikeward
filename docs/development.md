@@ -22,7 +22,8 @@ make integration              # the VPN end to end in Docker Compose, as CI runs
 
 `make check`, `make lint` and `make test` fetch the tools at the versions `tools/run` pins into
 `.cache/tools`, once. `make test` fetches Vale, gitleaks and shfmt, for the tests of the gates.
-CI's `macos` job runs the tests on macOS on arm64, the one place where darwin's own files run.
+CI's `macos` job runs the tests on macOS on arm64, the one place where darwin's own files run, then
+[the test on macOS](#the-test-on-macos).
 [The checks](checks.md) says what each gate of `make lint` checks.
 
 ## The installer's tests
@@ -126,6 +127,26 @@ docker compose -p ikeward-integration down --volumes --remove-orphans --rmi loca
 `tests/macos/trial.sh` tries what only a real Mac settles: charon, launchd, `route(8)` and the
 resolver on macOS. A person runs it as root, and no test or CI job does. Each trial prints `ok` or
 `FAIL`. [macos-trial.md](macos-trial.md) says what to have ready and what each trial passes on.
+
+## The test on macOS
+
+`tests/macos` runs ikeward's commands on CI's macOS runner, on arm64. This one test changes the
+host it runs on: the runner, which GitHub makes for the job and throws away after it, never a
+person's Mac. It runs only where `IKEWARD_MACOS` is set, as the `macos` job alone sets it, so
+`make test` skips it. The job installs Homebrew's strongSwan as the runner's user, as Homebrew
+refuses root. It copies the build to `/usr/local/sbin/ikeward`, and runs the test as root by
+`go test -exec sudo`, so that Go's cache stays the user's. The test checks that:
+
+- `route(8)` makes a floor in macOS's one table. `RouteTable` routes a range's halves over it, on
+  `lo0` in a utun's place, and removes them, which leaves the floor;
+- `route change` over a floor keeps or drops its reject flag, which the test logs;
+- `install` writes the files from a profile made for the test, with the `.p12`'s password on
+  standard input. Its server is an address that nothing answers at;
+- `on` starts charon as launchd's job, charon answers on VICI, and `swanctl --list-conns` names
+  the connection. With no server, `on` fails by its timeout, and keeps the floor;
+- `off` leaves no job, floor, names' file or record, and `status` exits 5.
+
+Where a step fails, the job prints charon's lines of the system's log.
 
 ## What ikeward reads of a profile
 

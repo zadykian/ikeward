@@ -10,6 +10,7 @@ paths:
   - "internal/install/dirs.go"
   - "internal/install/layout.go"
   - "internal/onoff/**"
+  - "tests/macos/**"
   - "Makefile"
   - ".github/workflows/ci.yml"
 ---
@@ -69,8 +70,8 @@ what one system alone compiles from what both do.
   LAN subnet is. A socket bound to an uplink skips a gateway route, a floor too, by XNU's source,
   untried. A pf rule would close both. None is here.
 - `route(8)` runs by `/sbin/route`: root's PATH under `sudo` is the user's.
-- Not `route change`, whose effect on a reject flag is untried, and not a routing socket, so that
-  a person can run `route(8)` again.
+- Not `route change`, whose effect on a reject flag `tests/macos` logs alone, and not a routing
+  socket, so that a person can run `route(8)` again.
 - A /32 has no halves, so `routing.MacOSFloorRefusal` refuses a /32 floor, and names its /31, for
   macOS's `install`.
 - `Utuns`, `ResolverFiles`, `Launchd`, `Stop` and `RouteTable` have no build tag: their tests run
@@ -123,6 +124,9 @@ what one system alone compiles from what both do.
   take darwin/arm64 beside `PLATFORMS`.
 - `GOOS=darwin GOARCH=arm64 go vet ./...` compiles darwin's files and their tests on Linux, and
   runs none. CI's `macos` job, on macOS on arm64, is the one place where they run.
+- `tests/macos` runs `route(8)`, launchd, charon and swanctl on that runner, as root: the one test
+  that changes its host ([the test on macOS](../../docs/development.md#the-test-on-macos)). There,
+  `RouteTable`'s `Holder` gives `lo0` in the utun's place.
 - `tests/installer` skips on macOS, which has no `sha256sum`.
 - macOS caps a Unix socket's path at 104 bytes, which a path under its `TMPDIR` can pass. A test's
   socket goes under a short directory of `/tmp`, as the fake charon's does.

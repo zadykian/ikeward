@@ -98,7 +98,8 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
   commands, the terminal, the clock, strongSwan's VICI socket, a DNS client bound to a link, the
   system's resolver, netlink and nftables. Its tests run a fake charon on a socket in a temporary
   directory. They answer nftables' batches and reads in the kernel's place, as for the NAT table.
-  Its netlink calls, and nftables against a kernel, are checked in containers only.
+  Its netlink calls, and nftables against a kernel, are checked in containers only, and its calls
+  on macOS by `tests/macos`.
 - `internal/profile/profiletest`: makes a client profile from a test CA, and a certificate from
   it for a VPN server, for other packages' tests.
 - `tests/integration`: `make integration`, ikeward end to end in Docker Compose (`compose.yaml`,
@@ -113,6 +114,9 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
 - `tests/installer`: `install.sh` piped into `sh` and `bash`, and the README's install commands,
   with a fake `curl` serving test releases and fakes of `uname`, `id` and `less`. It installs into
   a temporary directory through `IKEWARD_INSTALL_DIR`. Part of `make test`.
+- `tests/macos`: ikeward's commands on CI's macOS runner, the one test that changes its host, never
+  a person's Mac. It runs only where `IKEWARD_MACOS` is set, as CI's `macos` job alone sets it, so
+  `make test` skips it ([the test on macOS](docs/development.md#the-test-on-macos)).
 - `install.sh`: POSIX sh, published with each release; the README's install commands pipe it
   from `curl` into `sh`. It downloads from the release `IKEWARD_VERSION` names, or the latest, found
   once. It installs the machine's binary as `/usr/local/sbin/ikeward`, checked against
@@ -135,7 +139,8 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
   `tools/notices.tmpl` is the form of the third-party notices that `make notices` writes.
 - `.golangci.yml`: the linters, strict. `.github/workflows/ci.yml` runs `make check` with
   `make build` and `make notices`, `make lint`, and `make integration` on `ubuntu-26.04`. Its
-  `macos` job runs the tests on macOS on arm64, and a darwin/arm64 build's `--version`.
+  `macos` job runs the tests on macOS on arm64, a darwin/arm64 build's `--version` and
+  `tests/macos`.
   `.github/workflows/release.yml`, on a tag `vX.Y.Z`, runs `make check` and publishes what
   `make build` and `make notices` make, once denycheck reads it. `pr-text.yml` runs denycheck on
   a pull request's title, body and branch, and `history.yml` runs `make history` each week.
@@ -182,15 +187,18 @@ Each rule links where its reason lives: a docs page, a comment or a CI job.
   `resolvectl`, `systemctl`, `launchctl` or `route`, or opens VICI, netlink or nftables on the
   host. `install.sh`'s tests always install into a temporary directory, never `/usr/local/sbin`
   ([internal/host](internal/host/host.go),
-  [the installer's tests](docs/development.md#the-installers-tests)).
+  [the installer's tests](docs/development.md#the-installers-tests)). The one exception is
+  `tests/macos`, on CI's ephemeral macOS runner alone
+  ([the test on macOS](docs/development.md#the-test-on-macos)).
 - What touches the system (files under a root directory, commands, VICI, netlink, nftables, the
   terminal) sits behind a small interface, and unit tests use fakes
   ([internal/host](internal/host/host.go)).
-- Integration tests run only in containers, never on the host. The client is privileged. Its
-  image masks every unit that would reach the host's kernel or devices, and has no
-  `apparmor_parser`. Its `boot` keeps `/sys`, and `/proc/sys` but for `/proc/sys/net`, read-only,
-  and makes `/dev/kmsg` `/dev/null`. Its networks give the host no address. Keep it so when it
-  gains a package ([the integration test](docs/development.md#the-integration-test),
+- Integration tests run only in containers, never on the host, but `tests/macos` on CI's macOS
+  runner. The client is privileged. Its image masks every unit that would reach the host's kernel
+  or devices, and has no `apparmor_parser`. Its `boot` keeps `/sys`, and `/proc/sys` but for
+  `/proc/sys/net`, read-only, and makes `/dev/kmsg` `/dev/null`. Its networks give the host no
+  address. Keep it so when it gains a package
+  ([the integration test](docs/development.md#the-integration-test),
   [compose.yaml](tests/integration/compose.yaml), [Dockerfile](tests/integration/Dockerfile)).
 - Only `main` exits: every error carries up to it ([main.go](cmd/ikeward/main.go),
   [the watchdog](docs/status.md#the-watchdog)). A mistake on the command line exits 2, a
