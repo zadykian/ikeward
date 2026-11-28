@@ -27,7 +27,7 @@ func (s System) owed() (owed, error) {
 	var o owed
 	var err error
 	l := s.layout()
-	o.journal, o.inJournal, err = s.list(l.journal, "a command of install's steps", isStep)
+	o.journal, o.inJournal, err = s.list(l.journal, "a command of install's steps", s.isStep)
 	if err != nil {
 		return owed{}, err
 	}
@@ -42,7 +42,7 @@ func (s System) owed() (owed, error) {
 		}
 	}
 	o.lines, o.inPending = slices.Clone(o.journal), inPending
-	for _, st := range steps {
+	for _, st := range l.steps {
 		command := st.command
 		if inPending && st.restart != nil && slices.Contains(units, st.restart[len(st.restart)-1]) {
 			command = st.restart
@@ -54,9 +54,9 @@ func (s System) owed() (owed, error) {
 	return o, nil
 }
 
-// isStep is whether line is the command of a step of steps.
-func isStep(line string) bool {
-	return slices.ContainsFunc(steps, func(st step) bool {
+// isStep is whether line is the command of a step of the system's.
+func (s System) isStep(line string) bool {
+	return slices.ContainsFunc(s.layout().steps, func(st step) bool {
 		return line == strings.Join(st.command, " ") ||
 			st.restart != nil && line == strings.Join(st.restart, " ")
 	})

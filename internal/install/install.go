@@ -201,11 +201,11 @@ func (s System) Install(ctx context.Context, p *profile.Profile, settings files.
 	return changed, out.err
 }
 
-// missing returns the packages of Packages that dpkg has not installed; one that dpkg-query does
-// not know is missing too.
+// missing returns the packages of the system's that dpkg has not installed; one that dpkg-query
+// does not know is missing too. Linux's are Packages, and macOS has none.
 func (s System) missing() []string {
 	var missing []string
-	for _, name := range Packages {
+	for _, name := range s.layout().packages {
 		state, err := s.Runner.Run("dpkg-query", "--show", "--showformat=${db:Status-Status}",
 			name)
 		if err != nil || state != "installed" {

@@ -28,8 +28,8 @@ type step struct {
 	probe func(*probes) string
 }
 
-// steps are install's steps, in the order they run.
-var steps = []step{
+// linuxSteps are install's steps on Linux, in the order they run.
+var linuxSteps = []step{
 	{command: []string{"systemctl", "daemon-reload"}, reads: []string{unitDir},
 		probe: (*probes).reloaded},
 	{command: []string{"networkctl", "reload"}, reads: []string{"/etc/systemd/network/"},
@@ -53,13 +53,14 @@ var steps = []step{
 		probe: (*probes).timer},
 }
 
-// due is why a step is due, and whether its daemon restarts.
+// due is why a step is due, and whether its daemon restarts. command is what the step then runs.
 type due struct {
 	why     string
 	restart bool
+	command []string
 }
 
-// plan holds why each of steps is due, in turn, or nil for a step not due.
+// plan holds why each step of the system's is due, in turn, or nil for a step not due.
 type plan []*due
 
 // owedWhy is why a step is due that Journal or Pending owes.
@@ -68,11 +69,15 @@ const owedWhy = "an earlier install stopped before it ended"
 // plan works out the steps due: those owed names, those that read a file of changed, and those
 // whose probe finds that the system needs them. With AllSteps, every other step is due too.
 func (s System) plan(p *probes, changed []string, owed owed) plan {
+	steps := s.layout().steps
 	out := make(plan, len(steps))
 	for i, st := range steps {
 		out[i] = st.due(p, changed, owed)
 		if out[i] == nil && s.AllSteps {
 			out[i] = &due{why: "--all-steps asks"}
+		}
+		if out[i] != nil {
+			out[i].command = st.commandFor(out[i])
 		}
 	}
 	return out
@@ -117,9 +122,9 @@ func (p plan) due() bool {
 // lines are the commands of the steps due, each as a line.
 func (p plan) lines() []string {
 	var lines []string
-	for i, d := range p {
+	for _, d := range p {
 		if d != nil {
-			lines = append(lines, strings.Join(steps[i].commandFor(d), " "))
+			lines = append(lines, strings.Join(d.command, " "))
 		}
 	}
 	return lines
@@ -128,11 +133,11 @@ func (p plan) lines() []string {
 // take runs the steps that plan holds due, in order, saying why each is, or in a dry run says it
 // would.
 func (s System) take(out *printer, plan plan) error {
-	for i, d := range plan {
+	for _, d := range plan {
 		if d == nil {
 			continue
 		}
-		if err := s.runFor(out, steps[i].commandFor(d), d.why); err != nil {
+		if err := s.runFor(out, d.command, d.why); err != nil {
 			return err
 		}
 	}
