@@ -30,6 +30,18 @@ what one system alone compiles from what both do.
 - A name that one system's files alone use lives in that system's files: golangci-lint's `unused`
   reads darwin's build too.
 
+## internal/host on macOS
+
+- `system_linux.go` and `system_darwin.go` give each system's `VICISocket` and the variables that
+  `Commands` adds. On macOS they are `/var/run/ikeward.vici`, `STRONGSWAN_CONF` and `SWANCTL_DIR`,
+  ikeward's files under `/etc/ikeward`, as charon reads them.
+- No link name is fixed: `Utuns.Holding` finds the utun that holds the virtual address. darwin's
+  `bindTo` binds the probe to that link by `IP_BOUND_IF`.
+- `ResolverFiles` writes `/etc/resolver/DOMAIN`, mode 0644, whose first line names ikeward. It
+  leaves a file without that line, which passes status where it names the resolver.
+- `Utuns` and `ResolverFiles` have no build tag: their tests run on Linux, on fakes and a
+  temporary directory.
+
 ## The checks
 
 - `make vet` and `make golangci-lint` read the module for the host, then with
