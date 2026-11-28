@@ -39,8 +39,13 @@ what one system alone compiles from what both do.
   `bindTo` binds the probe to that link by `IP_BOUND_IF`.
 - `ResolverFiles` writes `/etc/resolver/DOMAIN`, mode 0644, whose first line names ikeward. It
   leaves a file without that line, which passes status where it names the resolver.
-- `Utuns` and `ResolverFiles` have no build tag: their tests run on Linux, on fakes and a
-  temporary directory.
+- `Launchd` runs charon as ikeward's job by `launchctl bootstrap system PLIST` and
+  `bootout system/LABEL`. Its state is `print system/LABEL`'s exit status, 0 or 113, and VICI's
+  answer. print's text is no interface, as launchctl(1) says.
+- `Stop` is `/var/run/ikeward.stopping`, which off writes before it ends the SA and removes after
+  the bootout. updown's `Stops` reads it where set, in systemctl's place. Tests fake `Stops`.
+- `Utuns`, `ResolverFiles`, `Launchd` and `Stop` have no build tag: their tests run on Linux, on
+  fakes and a temporary directory.
 
 ## The checks
 
