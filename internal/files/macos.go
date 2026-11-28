@@ -1,9 +1,9 @@
 package files
 
-// macOS's paths. ikeward's files there are root's, under MacOSDir: not in /opt/homebrew/etc,
-// Homebrew's directory and the user's, where the key would lie.
+// macOS's paths and names. ikeward's files there are root's, under MacOSDir: not in
+// /opt/homebrew/etc, Homebrew's directory and the user's, where the key would lie.
 const (
-	// MacOSDir holds ikeward's files of strongSwan on macOS.
+	// MacOSDir holds ikeward's files of strongSwan and launchd on macOS.
 	MacOSDir = "/etc/ikeward"
 	// MacOSConf is the whole strongswan.conf that charon and swanctl read on macOS, as
 	// STRONGSWAN_CONF names it, in place of Homebrew's.
@@ -11,8 +11,15 @@ const (
 	// MacOSSwanctl is swanctl's directory on macOS, as SWANCTL_DIR names it: its swanctl.conf and
 	// the connection in conf.d.
 	MacOSSwanctl = MacOSDir + "/swanctl"
+	// MacOSPlist is launchd's job of charon. Outside /Library/LaunchDaemons, launchd loads it only
+	// where ikeward asks, never at boot.
+	MacOSPlist = MacOSDir + "/charon.plist"
+	// MacOSLabel is the job's label in launchd.
+	MacOSLabel = "com.github.zadykian.ikeward"
 	// MacOSSocket is charon's VICI socket on macOS, which swanctl dials too.
 	MacOSSocket = "/var/run/ikeward.vici"
+	// MacOSCharon is Homebrew's charon, by the opt link that an upgrade of strongSwan keeps.
+	MacOSCharon = "/opt/homebrew/opt/strongswan/libexec/ipsec/charon"
 )
 
 // macOSPlugins is charon's list. Without load_modular, charon ignores each plugin's load key and
@@ -27,6 +34,7 @@ var macOSTemplates = parse([]source{
 	{MacOSConf, macOSConfText},
 	{MacOSSwanctl + "/swanctl.conf", swanctlText},
 	{MacOSSwanctl + "/conf.d/" + Connection + ".conf", macOSConnectionText},
+	{MacOSPlist, plistText},
 	{SettingsFile, settingsText},
 })
 
@@ -127,4 +135,30 @@ connections {
         }
     }
 }
+`
+
+// plistText is launchd's job of charon. RunAtLoad starts charon as launchctl bootstrap loads the
+// job. With no KeepAlive, a dead charon stays down, and the floors hold: one that launchd started
+// again would hold no connection, as nothing would load one.
+const plistText = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" ` +
+	`"http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- {{.Note}} -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>{{.Label}}</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{{.Charon}}</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>STRONGSWAN_CONF</key>
+        <string>{{.Conf}}</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+</dict>
+</plist>
 `

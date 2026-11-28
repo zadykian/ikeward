@@ -2,6 +2,7 @@ package files
 
 import (
 	"bytes"
+	"encoding/xml"
 	"fmt"
 	"maps"
 	"slices"
@@ -109,8 +110,8 @@ func TestMacOSConnection(t *testing.T) {
 	}
 }
 
-// No file of strongSwan's on macOS names Linux's link or the watchdog, which macOS lacks.
-// SettingsFile is Linux's.
+// No file of strongSwan's or launchd's on macOS names Linux's link or the watchdog, which macOS
+// lacks. SettingsFile is Linux's.
 func TestMacOSNamesNoLinux(t *testing.T) {
 	files, err := Generate(MacOS, profiles["options"], testSettings)
 	if err != nil {
@@ -123,4 +124,73 @@ func TestMacOSNamesNoLinux(t *testing.T) {
 			}
 		}
 	}
+}
+
+// launchd's job runs Homebrew's charon by its opt link with ikeward's strongswan.conf, as it
+// loads, and never again by itself.
+func TestMacOSPlist(t *testing.T) {
+	want := map[string]string{
+		"Label":                                MacOSLabel,
+		"ProgramArguments":                     MacOSCharon,
+		"EnvironmentVariables.STRONGSWAN_CONF": MacOSConf,
+		"RunAtLoad":                            "true",
+	}
+	f, err := macOSFile(MacOSPlist)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var root struct {
+		Dict node `xml:"dict"`
+	}
+	if err := xml.Unmarshal(f.Data, &root); err != nil {
+		t.Fatalf("%s: %v", f.Path, err)
+	}
+	got := map[string]string{}
+	if err := root.Dict.read("", got); err != nil {
+		t.Fatalf("%s: %v", f.Path, err)
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("%s holds %v, want %v", MacOSPlist, got, want)
+	}
+}
+
+// node is an element of a property list, with its text and the elements in it.
+type node struct {
+	XMLName xml.Name
+	Text    string `xml:",chardata"`
+	Nodes   []node `xml:",any"`
+}
+
+// read reads n, a dict, into each value by its keys' dotted path after prefix: a string's text,
+// true or false, and an array's strings joined by spaces. Another element is an error.
+func (n node) read(prefix string, values map[string]string) error {
+	if len(n.Nodes)%2 != 0 {
+		return fmt.Errorf("%s: a key without its value", prefix)
+	}
+	for i := 0; i < len(n.Nodes); i += 2 {
+		key, value := n.Nodes[i], n.Nodes[i+1]
+		if key.XMLName.Local != "key" {
+			return fmt.Errorf("%s: a %s where a key goes", prefix, key.XMLName.Local)
+		}
+		path := prefix + key.Text
+		switch value.XMLName.Local {
+		case "string":
+			values[path] = value.Text
+		case "true", "false":
+			values[path] = value.XMLName.Local
+		case "array":
+			var texts []string
+			for _, item := range value.Nodes {
+				texts = append(texts, item.Text)
+			}
+			values[path] = strings.Join(texts, " ")
+		case "dict":
+			if err := value.read(path+".", values); err != nil {
+				return err
+			}
+		default:
+			return fmt.Errorf("%s: a %s, which ikeward's job has none of", path, value.XMLName.Local)
+		}
+	}
+	return nil
 }
