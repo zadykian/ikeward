@@ -45,8 +45,7 @@ func commandLine(sys system) *cobra.Command {
 		return usageError{err, command}
 	})
 	root.SetHelpCommand(newHelp())
-	root.AddCommand(newInstall(sys), newUninstall(sys), newStatus(sys), newWatchdog(sys),
-		newUpdown(sys), newRouting(sys))
+	root.AddCommand(commands(sys)...)
 	return root
 }
 

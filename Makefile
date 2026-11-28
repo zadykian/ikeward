@@ -1,6 +1,8 @@
 # The version make build stamps into ikeward.
 VERSION ?= dev
-# The platforms make build builds ikeward for, as dist/ikeward-linux-ARCH.
+# ikeward's targets are linux/amd64, linux/arm64 and darwin/arm64. make build builds those of
+# PLATFORMS, as dist/ikeward-linux-ARCH. vet, golangci-lint, govulncheck and licenses check
+# darwin/arm64 too, and CI's macos job tests it.
 PLATFORMS = linux/amd64 linux/arm64
 BUILD = CGO_ENABLED=0 go build -trimpath -ldflags '-X main.version=$(VERSION)'
 # The files that sizecheck, vale, lychee and rumdl check, every one when empty:
@@ -28,9 +30,10 @@ WHOLE = { ! printf '%s\n' "$$files" | grep -e ' ' -e '^"' >&2 || \
 MARKDOWN = $(if $(FILES),set -- $(filter %.md,$(FILES)),$(call LISTED,'*.md'))
 GOVULNCHECK = go run golang.org/x/vuln/cmd/govulncheck@v1.8.0
 # go-licenses publishes no binaries for tools/run to pin, so Go's checksum database pins it, as
-# govulncheck. It runs on the host and reads the packages as built for Linux. LICENSES are those
-# that a module a build holds may be under (docs/checks.md).
-GO_LICENSES = go run -exec 'env GOOS=linux' github.com/google/go-licenses/v2@v2.0.1
+# govulncheck. It runs on the host and reads the packages as built for the target that GOOS and
+# GOARCH name in $(1). LICENSES are those that a module a build holds may be under
+# (docs/checks.md).
+GO_LICENSES = go run -exec 'env $(1)' github.com/google/go-licenses/v2@v2.0.1
 LICENSES = Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,MIT
 # The command of the gates that run tools/denycheck. CI's workflows run make with DENYCHECK=true,
 # a command that does nothing, and denycheck in steps of their own, which alone get the secret
@@ -60,15 +63,18 @@ lint-local: vet golangci-lint sizecheck vale lychee rumdl licenses actionlint zi
 	denycheck denycheck-commits
 
 # The gates of each file of FILES, as the lint plugin runs them after Claude edits a file: those
-# of its type, as lint-local runs them on every file, zizmor offline. Then, whatever its type, a
-# shell script's checks, found by its name or its shebang as vet finds them, the size caps,
-# gitleaks and denycheck. gitleaks heeds no gitleaks:allow comment and reads no .gitleaksignore.
+# of its type, as lint-local runs them on every file, zizmor offline, golangci-lint for darwin
+# too. Then, whatever its type, a shell script's checks, found by its name or its shebang as vet
+# finds them, the size caps, gitleaks and denycheck. gitleaks heeds no gitleaks:allow comment and
+# reads no .gitleaksignore.
 lint-file:
 	@status=0; for file in $(FILES); do \
 		case $$file in \
 		*.go) test -z "$$(gofmt -l "$$file" 2>&1)" || { gofmt -d "$$file"; status=1; }; \
 			tools/run golangci-lint run --allow-serial-runners "./$$(dirname "$$file")/" || \
 				status=1; \
+			GOOS=darwin GOARCH=arm64 tools/run golangci-lint run --allow-serial-runners \
+				"./$$(dirname "$$file")/" || status=1; \
 			$(MAKE) --no-print-directory vale FILES="$$file" || status=1 ;; \
 		*.md) $(MAKE) -k --no-print-directory vale lychee rumdl FILES="$$file" || status=1 ;; \
 		.github/workflows/*.yml | .github/workflows/*.yaml) \
@@ -95,19 +101,21 @@ lint-tree: lint-local
 # git lists, new ones included, as it checks their size. ShellCheck and shfmt read each as POSIX
 # sh, whatever its shebang. gofmt reads the Go files git lists, and so not Claude Code's work trees
 # in .claude/worktrees, which git ignores. It fails where git cannot list the files, or lists no
-# script.
+# script. go vet reads the module twice: as built for the host, and for darwin/arm64.
 vet:
 	scripts=$$(go run ./tools/sizecheck -scripts) && \
 		tools/run shellcheck -s sh $$scripts && tools/run shfmt -ln posix -d -i 4 $$scripts
 	@$(call LISTED,'*.go') && { [ $$# -eq 0 ] || test -z "$$(gofmt -l "$$@")" || \
 		{ gofmt -d "$$@"; exit 1; }; }
 	go vet ./...
+	GOOS=darwin GOARCH=arm64 go vet ./...
 
 # The version tools/run pins, with the linters .golangci.yml sets, and the file checked against
-# golangci-lint's schema.
+# golangci-lint's schema. It lints the module as built for the host, then for darwin/arm64.
 golangci-lint:
 	tools/run golangci-lint config verify
 	tools/run golangci-lint run ./...
+	GOOS=darwin GOARCH=arm64 tools/run golangci-lint run ./...
 
 # The size caps (tools/sizecheck): 300 lines a file.
 sizecheck:
@@ -128,23 +136,26 @@ rumdl:
 		tools/run rumdl check --no-cache --deny-config-warnings "$$@"; }
 
 # A finding fails where ikeward calls the vulnerable function, or where a build of ikeward holds its
-# package: one for each of PLATFORMS, as make build makes them. A finding in a module ikeward
-# requires alone is printed without failing, as GO-2026-5932 in golang.org/x/crypto/openpgp is:
-# go-pkcs12 requires x/crypto for pbkdf2.
+# package: one for each of PLATFORMS, as make build makes them, and one for darwin/arm64. A
+# finding in a module ikeward requires alone is printed without failing, as GO-2026-5932 in
+# golang.org/x/crypto/openpgp is: go-pkcs12 requires x/crypto for pbkdf2.
 govulncheck:
 	$(GOVULNCHECK) -show verbose ./...
 	tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
-		for platform in $(PLATFORMS); do \
+		for platform in $(PLATFORMS) darwin/arm64; do \
 			GOOS=$${platform%/*} GOARCH=$${platform#*/} \
 				$(BUILD) -o "$$tmp/ikeward-$${platform%/*}-$${platform#*/}" ./cmd/ikeward && \
 			$(GOVULNCHECK) -mode binary -scan package \
 				"$$tmp/ikeward-$${platform%/*}-$${platform#*/}" || exit 1; \
 		done
 
-# The licenses of the modules that a build of ikeward holds: each is one of LICENSES. Its warning
-# that it cannot read golang.org/x/sys's assembly is no finding, as assembly imports nothing.
+# The licenses of the modules that a build of ikeward holds, for Linux and for darwin/arm64: each
+# is one of LICENSES. Its warning that it cannot read golang.org/x/sys's assembly is no finding, as
+# assembly imports nothing.
 licenses:
-	$(GO_LICENSES) check ./cmd/ikeward --allowed_licenses=$(LICENSES)
+	$(call GO_LICENSES,GOOS=linux) check ./cmd/ikeward --allowed_licenses=$(LICENSES)
+	$(call GO_LICENSES,GOOS=darwin GOARCH=arm64) check ./cmd/ikeward \
+		--allowed_licenses=$(LICENSES)
 
 # The workflows' shell scripts go through the pinned ShellCheck; .github/actionlint.yaml names the
 # runner labels actionlint does not know. pyflakes is off: no step runs Python, and a pyflakes on
@@ -210,7 +221,7 @@ build:
 # build of ikeward holds, then Go's own, for its standard library.
 notices:
 	mkdir -p dist
-	$(GO_LICENSES) report ./cmd/ikeward --ignore github.com/zadykian/ikeward \
+	$(call GO_LICENSES,GOOS=linux) report ./cmd/ikeward --ignore github.com/zadykian/ikeward \
 		--template tools/notices.tmpl >dist/third-party-notices.txt.tmp
 	{ printf '%080d\n' 0 | tr 0 = && \
 		printf "Go's standard library %s, BSD-3-Clause\n\n" "$$(go env GOVERSION)" && \

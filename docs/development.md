@@ -22,6 +22,7 @@ make integration              # the VPN end to end in Docker Compose, as CI runs
 
 `make check`, `make lint` and `make test` fetch the tools at the versions `tools/run` pins into
 `.cache/tools`, once. `make test` fetches Vale, gitleaks and shfmt, for the tests of the gates.
+CI's `macos` job runs the tests on macOS on arm64, the one place where darwin's own files run.
 [The checks](checks.md) says what each gate of `make lint` checks.
 
 ## The installer's tests
@@ -32,7 +33,8 @@ install commands on its own too, as an operator pastes it, in `sh` and `bash`. A
 serves test releases over HTTPS alone and writes only into the test's directory, so no test reaches
 the network. A fake `less` keeps what it shows. A fake `uname` and `id` say the machine and the
 user, and the `PATH` holds nothing else but the tools the script runs. The script installs into a
-directory of the test's, through `IKEWARD_INSTALL_DIR`, never into `/usr/local/sbin`.
+directory of the test's, through `IKEWARD_INSTALL_DIR`, never into `/usr/local/sbin`. The tests
+skip on macOS, which has no `sha256sum`, until `install.sh` installs a binary there.
 
 ## The integration test
 

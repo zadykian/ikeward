@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -44,6 +45,16 @@ printf '%s %s\n' "${0##*/}" "$*" >>"$FAKE_TOOL_LOG"
 exit 1
 `
 )
+
+// TestMain skips the installer's tests on macOS, which lacks the sha256sum they link, until
+// install.sh installs a binary there.
+func TestMain(m *testing.M) {
+	if runtime.GOOS == "darwin" {
+		fmt.Println("skipped: macOS has no sha256sum, and install.sh no binary for it yet")
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
 
 // fakeBinary is the script a release of version serves as ikeward for arch. It prints
 // "ikeward version VERSION" for --version, as ikeward does, and fails for anything else.

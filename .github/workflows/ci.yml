@@ -74,6 +74,28 @@ jobs:
           go run ./tools/denycheck -history origin/main..HEAD || status=1
           exit "$status"
 
+  # The tests on macOS on arm64, the one place where darwin's own files and tests run, with cgo off
+  # as a release builds. tests/installer skips there. Then a build for it, and its --version.
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - run: go test -count=1 ./...
+      - run: >-
+          go build -trimpath -ldflags '-X main.version=0.0.0-ci' -o "$RUNNER_TEMP/ikeward"
+          ./cmd/ikeward
+      - run: test "$("$RUNNER_TEMP/ikeward" --version)" = "ikeward version 0.0.0-ci"
+
   # make integration: the VPN end to end in Docker Compose, between a strongSwan server and a
   # client that runs systemd, on the Ubuntu release the client runs.
   integration:

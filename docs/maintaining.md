@@ -12,8 +12,8 @@ signs. GitHub closes its linked issues and deletes its branch. A pull request th
 `.github/workflows` lands like any other.
 
 `main`'s ruleset allows the merge method alone, and requires signed commits and every conversation
-resolved. It requires CI's `check`, `integration`, `lint` and `pr-text` jobs to have passed on a
-pull request, and its branch up to date with `main`. So a merge's tree is the tree CI checked.
+resolved. It requires CI's `check`, `integration`, `lint`, `macos` and `pr-text` jobs to have
+passed on a pull request, and its branch up to date with `main`. So a merge's tree is the tree CI checked.
 
 `/flow:land` lands a stack of pull requests, the bottom first, by the steps of the
 [land](https://github.com/zadykian/toolkit/blob/main/skills/land/SKILL.md) skill. A stack lands by

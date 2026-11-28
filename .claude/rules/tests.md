@@ -51,19 +51,21 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
 
 - A test goes in the file named for what it covers. A file that would pass 300 lines splits by
   topic. Code that one file's tests alone use stays in that file. The fakes that several files
-  share go in `fake_test.go`, and the other code they share in a file of its own, with no test in
-  either. Some packages name that file for what it builds: `fixture_test.go` in
-  `internal/profile`, `installer_test.go` in `tests/installer`, and `stack_test.go` in
-  `tests/integration`. `tests/tools` keeps that code in `tools_test.go`. `tools/sizecheck` and
-  `tools/denycheck` keep it in `main_test.go`, beside their `TestMain` and `TestRunErrors`, a test
-  of `run`.
-- `cmd/ikeward`: `main_test.go`, the version, the help, mistakes and exit statuses.
-  `install_test.go`, install, its dry run, its errors, and its refusal to run as another program.
-  `steps_test.go`, install again: the steps due, `--all-steps`, and `--exit-code`'s statuses.
-  `flags_test.go`, install's flags, their mistakes, and the floors that hold the VPN server's
-  address. `password_test.go`, the `.p12`'s password. `status_test.go`, `watchdog_test.go`,
-  `updown_test.go` and `routing_test.go` cover their commands, and `fake_test.go` the fake system.
-  `helpers_test.go` writes the profile's files, gives install's arguments, and reads what it wrote.
+  share go in `fake_test.go`, or in `fake_linux_test.go` where Linux's tests alone use them. The
+  other code they share goes in a file of its own, with no test in either. Some packages name that
+  file for what it builds: `fixture_test.go` in `internal/profile`, `installer_test.go` in
+  `tests/installer`, and `stack_test.go` in `tests/integration`. `tests/tools` keeps that code in
+  `tools_test.go`. `tools/sizecheck` and `tools/denycheck` keep it in `main_test.go`, beside their
+  `TestMain` and `TestRunErrors`, a test of `run`.
+- `cmd/ikeward`: `main_test.go`, the version, the root's help, its mistakes and exit statuses.
+  `main_linux_test.go`, the server's commands in the root's help, their mistakes and their help.
+  `install_linux_test.go`, install, its dry run, its errors, and its refusal to run as another
+  program. `steps_linux_test.go`, install again: the steps due, `--all-steps`, and `--exit-code`'s
+  statuses. `flags_linux_test.go`, install's flags, their mistakes, and the floors that hold the VPN
+  server's address. `password_linux_test.go`, the `.p12`'s password. `status_linux_test.go`,
+  `watchdog_linux_test.go`, `updown_linux_test.go` and `routing_linux_test.go` cover their commands,
+  and `fake_linux_test.go` the fake system. `fixture_linux_test.go` writes the profile's files,
+  gives install's arguments, and reads what it wrote.
 - `internal/install`: `install_test.go`, a run, again and with changes; `half_way_test.go`, a stop
   half way, the journal and the rerun. `steps_test.go`, the steps due by the files they read, and
   `AllSteps`; `probe_test.go`, each probe making its step due. `dry_run_test.go`, `--dry-run`;
