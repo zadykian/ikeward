@@ -56,6 +56,14 @@ type Files interface {
 	Write(path string, data []byte, mode fs.FileMode) error
 	// Remove removes the file at path; where there is none, an error that wraps fs.ErrNotExist.
 	Remove(path string) error
+	// Dir returns the permission bits of the directory at path; where there is none, an error that
+	// wraps fs.ErrNotExist.
+	Dir(path string) (fs.FileMode, error)
+	// Mkdir makes the directory at path with mode, and sets the mode of one that exists.
+	Mkdir(path string, mode fs.FileMode) error
+	// RemoveDir removes the directory at path with what it holds; where there is none, it does
+	// nothing.
+	RemoveDir(path string) error
 }
 
 // Runner runs commands.
