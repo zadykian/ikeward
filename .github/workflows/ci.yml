@@ -75,10 +75,11 @@ jobs:
           exit "$status"
 
   # The tests on macOS on arm64, the one place where darwin's own files and tests run, with cgo off
-  # as a release builds. tests/installer skips there. Then a build for it, and its --version.
+  # as a release builds, tests/installer among them. Then a build for it, and its --version.
+  # Last, tests/macos, the one test that changes its host, this ephemeral runner.
   macos:
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read
     env:
@@ -95,6 +96,33 @@ jobs:
           go build -trimpath -ldflags '-X main.version=0.0.0-ci' -o "$RUNNER_TEMP/ikeward"
           ./cmd/ikeward
       - run: test "$("$RUNNER_TEMP/ikeward" --version)" = "ikeward version 0.0.0-ci"
+      # Homebrew's strongSwan as the runner's user, as Homebrew refuses root, and the build where
+      # install wants it. go test builds as the user, whose Go cache it keeps, and runs as root.
+      - run: brew install strongswan
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      - run: >-
+          sudo mkdir -p /usr/local/sbin &&
+          sudo install -m 0755 "$RUNNER_TEMP/ikeward" /usr/local/sbin/ikeward
+      - run: go test -count=1 -v -exec 'sudo --preserve-env=IKEWARD_MACOS' ./tests/macos
+        env:
+          IKEWARD_MACOS: "1"
+      # charon logs to the system's log alone, which says why it did not start or connect.
+      - if: failure()
+        run: >-
+          sudo log show --last 20m --style compact --predicate 'process == "charon"' |
+          tail -n 300
+      # install's files remain: charon by hand for a few seconds prints what launchd hides.
+      - if: failure()
+        run: |
+          ls /opt/homebrew/opt/strongswan/lib/ipsec/plugins || true
+          sudo env STRONGSWAN_CONF=/etc/ikeward/strongswan.conf \
+              /opt/homebrew/opt/strongswan/libexec/ipsec/charon --debug-dmn 2 --debug-lib 2 &
+          pid=$!
+          sleep 8
+          sudo kill "$pid" || true
+          wait || true
 
   # make integration: the VPN end to end in Docker Compose, between a strongSwan server and a
   # client that runs systemd, on the Ubuntu release the client runs.

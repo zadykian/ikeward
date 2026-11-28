@@ -15,6 +15,9 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
 
 - Unit tests never touch the host's VPN or network. None runs `swanctl`, `ip`, `nft`, `resolvectl`,
   `systemctl`, `launchctl` or `route`, or opens VICI, netlink or nftables on the host.
+- `tests/macos` is the one test that changes its host: CI's ephemeral macOS runner, never a
+  person's Mac. It runs only where `IKEWARD_MACOS` is set, as CI's `macos` job alone sets it, as
+  root. `make test` skips it.
 - A package's tests reach the system through its small interfaces, with fakes: `Files`, `Runner`,
   `Route`, `NAT`, `Kernel`, `Tables`, `Tunnel`, `Charon`, `Network`, `Resolver`, `Checker` and
   `Clock`, as CLAUDE.md's layout lists them. updown's `Stops` and onoff's `Job`, `Table`, `Names`
@@ -24,7 +27,7 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
   and a fake DNS server answers on a pipe. A fake `route` holds macOS's one table, and drops a
   utun's routes as it ends. They run sh alone, through `host.Commands`, and no command that
   reaches the network or the VPN. Its netlink calls, and nftables against a kernel, are checked
-  in containers only.
+  in containers only. `RouteTable`, `Launchd` and VICI on macOS are checked by `tests/macos`.
 - `tests/installer` installs into a directory of the test's, through `IKEWARD_INSTALL_DIR`, never
   `/usr/local/sbin`. A fake `curl`, `uname`, `id` and `less` stand in, and the `PATH` holds nothing
   else but the tools the script runs. The fake `curl` serves the test's releases and writes only
@@ -108,11 +111,15 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
   real profile. `fixture_test.go` makes the test CA and the profile's files.
 - `tests/installer`: `install_test.go`, installs and updates; `refuses_test.go`, what `install.sh`
   refuses; `version_test.go`, `IKEWARD_VERSION`; `readme_test.go`, the README's install commands.
-  `curl_test.go` holds the fake curl and its test, `installer_test.go` the other fakes, and
+  `curl_test.go` holds the fake curl and its test, `releases_test.go` the releases it serves,
+  `installer_test.go` the other fakes, and
   `helpers_test.go` the checks the files share.
 - `tests/tools`: a file per script of `tools/` but `run`, as `valecheck_test.go`, and
   `TestGitleaks`, which runs `make gitleaks`, in `profilecheck_test.go`. `makefile_test.go` covers
   the Makefile's recipes and `tools/run -path`, and `lint_file_test.go` `make lint-file`.
+- `tests/macos`: `macos_test.go`, `TestMain`, which runs the tests where `IKEWARD_MACOS` is set
+  alone, and what the files share. `routes_test.go`, `route(8)` on `lo0` and `route change`;
+  `vpn_test.go`, install, on, off and status.
 - `tests/integration`: `integration_test.go`, the steps' order and the install, tunnel, resolver,
   resolver's probe and uninstall steps. `again_test.go`, install again: a dry run that plans
   nothing, every step due, and the watchdog's timer disabled by hand, each with `--exit-code`.

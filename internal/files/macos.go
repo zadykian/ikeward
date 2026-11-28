@@ -28,11 +28,11 @@ const (
 )
 
 // macOSPlugins is charon's list. Without load_modular, charon ignores each plugin's load key and
-// takes Homebrew's whole list, stroke and osx-attr too, so the list is explicit. A plugin that
-// Homebrew did not build is skipped with a warning.
-const macOSPlugins = "random nonce x509 revocation constraints pubkey pkcs1 pkcs8 pkcs12 pem " +
-	"openssl gmp curve25519 hmac kdf drbg chapoly xcbc cmac ctr ccm gcm " +
-	"kernel-libipsec kernel-pfroute socket-default vici updown"
+// takes Homebrew's whole list, stroke and osx-attr too, so the list is explicit. It names the
+// plugins that Homebrew's build has, which `--disable-defaults` leaves few: without
+// kernel-pfkey, charon has no kernel interface and stops as it starts.
+const macOSPlugins = "nonce x509 revocation constraints pubkey pkcs1 pkcs8 pem openssl " +
+	"curve25519 kdf kernel-pfkey kernel-pfroute socket-default vici updown"
 
 // macOSTemplates are macOS's files.
 var macOSTemplates = parse([]source{

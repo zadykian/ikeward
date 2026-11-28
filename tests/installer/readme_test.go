@@ -129,7 +129,7 @@ func TestReadmeInstall(t *testing.T) {
 				if got != want {
 					t.Fatalf("got %+v, want %+v", got, want)
 				}
-				checkInstalled(t, in.dir, fakeBinary(test.version, "amd64"))
+				checkInstalled(t, in.dir, fakeBinary(test.version, "linux-amd64"))
 				wantAsked := []string{test.script}
 				if test.latest {
 					wantAsked = append(wantAsked, askedLatest)

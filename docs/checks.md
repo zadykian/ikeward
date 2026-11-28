@@ -205,15 +205,16 @@ darwin/arm64. Each module that a build holds must be under a license of the Make
 finding, as assembly imports nothing.
 
 `make notices` writes `dist/third-party-notices.txt`: each module's name, version, license and
-the license's text, through `tools/notices.tmpl`, then Go's own, for its standard library. CI's
-`check` job makes it, and each release publishes it beside the binaries.
+the license's text, through `tools/notices.tmpl`, then Go's own, for its standard library. It holds
+the modules of Linux's build, then those that darwin/arm64's alone holds. CI's `check` job makes it,
+and each release publishes it beside the binaries.
 
 ## govulncheck
 
 govulncheck runs four times. The first run, with `-show verbose`, prints every finding, and fails
 on one whose trace reaches a function ikeward calls. The others, with `-mode binary -scan package`,
-read a build of ikeward each: for linux/amd64 and linux/arm64, as `make build` makes them, and for
-darwin/arm64. Each fails on a finding in a package its build holds, on that platform: an advisory
+read a build of ikeward each, for linux/amd64, linux/arm64 and darwin/arm64, as `make build` makes
+them. Each fails on a finding in a package its build holds, on that platform: an advisory
 for Windows alone passes. A finding in a module ikeward requires alone is printed, and passes.
 
 GO-2026-5932, in `golang.org/x/crypto/openpgp`, is such a finding. That package is unmaintained,

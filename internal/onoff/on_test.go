@@ -136,6 +136,39 @@ func TestOnTimeout(t *testing.T) {
 	}
 }
 
+// on's context ends with its timeout, which ends the last sleep as host.Clock does, a little
+// before the deadline. on still says which checks failed, as status did not pass.
+func TestOnTimeoutEndsSleep(t *testing.T) {
+	m := newMac()
+	m.server = false
+	m.expires = m.now.Add(DefaultTimeout - time.Millisecond)
+	out, err := m.on()
+	want := "status did not pass within 30s: no IKE SA; charon is stopped, and the floors " +
+		"hold: ikeward off removes them"
+	if err == nil || err.Error() != want {
+		t.Errorf("on returns %v, want %q", err, want)
+	}
+	if !strings.Contains(out, "FAIL  IKE SA    no IKE SA\nikeward on failed") {
+		t.Errorf("printed:\n%s", out)
+	}
+}
+
+// on's context may end inside status's checks, which then find no answer. on still says that
+// status did not pass, not that the VPN is neither on nor off.
+func TestOnTimeoutEndsCheck(t *testing.T) {
+	m := newMac()
+	m.hang = true
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	var out strings.Builder
+	err := m.system(&out).On(ctx, DefaultTimeout)
+	want := "status did not pass within 30s: its charon does not answer: " +
+		"context deadline exceeded; charon is stopped"
+	if err == nil || !strings.HasPrefix(err.Error(), want) {
+		t.Errorf("on returns %v, want %q", err, want)
+	}
+}
+
 // Where swanctl loads no connection, on fails at once, with no wait, and ends as off
 // --keep-floors. So it does where a floor cannot be made, as over another's route, or launchd
 // cannot load the job.
@@ -208,6 +241,21 @@ func TestOnSettingsChange(t *testing.T) {
 // The timeout bounds the waits: charon's answer too.
 func TestOnCharonSilent(t *testing.T) {
 	m := newMac()
+	var out strings.Builder
+	s := m.system(&out)
+	s.Charon = silentCharon{macCharon{m}}
+	err := s.On(context.Background(), 2*time.Second)
+	want := "charon did not answer on " + files.MacOSSocket + " within 2s: no answer"
+	if err == nil || !strings.HasPrefix(err.Error(), want) {
+		t.Errorf("on returns %v, want %q", err, want)
+	}
+}
+
+// on's context ends the last sleep before charon answers, as host.Clock does. on still says that
+// charon did not answer, and why.
+func TestOnCharonSilentEndsSleep(t *testing.T) {
+	m := newMac()
+	m.expires = m.now.Add(2*time.Second - time.Millisecond)
 	var out strings.Builder
 	s := m.system(&out)
 	s.Charon = silentCharon{macCharon{m}}

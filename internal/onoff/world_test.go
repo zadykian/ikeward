@@ -139,9 +139,13 @@ func (r macRunner) up() {
 // a reject route.
 type macStatus struct{ *mac }
 
-func (s macStatus) Check(context.Context) (status.Report, error) {
+func (s macStatus) Check(ctx context.Context) (status.Report, error) {
 	if err := s.fail["check"]; err != nil {
 		return status.Report{}, err
+	}
+	if s.hang {
+		<-ctx.Done()
+		return status.Report{Neither: "its charon does not answer: " + ctx.Err().Error()}, nil
 	}
 	switch {
 	case !s.loaded && !s.running:
@@ -171,6 +175,10 @@ type macClock struct{ *mac }
 func (c macClock) Now() time.Time { return c.now }
 
 func (c macClock) Sleep(ctx context.Context, d time.Duration) error {
+	if !c.expires.IsZero() && !c.now.Add(d).Before(c.expires) {
+		c.now = c.expires
+		return context.DeadlineExceeded
+	}
 	c.now = c.now.Add(d)
 	return ctx.Err()
 }

@@ -30,10 +30,14 @@ func refusals() []refusal {
 			t.Helper()
 			in.remove(t, "curl")
 		}, nil, "curl is needed to download ikeward's releases"},
-		{"no sha256sum", func(t *testing.T, in *installer) {
+		{"no sha256sum or shasum", func(t *testing.T, in *installer) {
 			t.Helper()
-			in.remove(t, "sha256sum")
-		}, nil, "sha256sum is needed to check ikeward's checksum"},
+			for _, name := range sums {
+				if in.has(name) {
+					in.remove(t, name)
+				}
+			}
+		}, nil, "sha256sum or shasum is needed to check ikeward's checksum"},
 		{"another repository", nil, map[string]string{"IKEWARD_REPO": "someone/else"},
 			"cannot find the latest release of someone/else"},
 		{"no latest release", func(t *testing.T, in *installer) {
@@ -55,7 +59,7 @@ func refusals() []refusal {
 		}, nil, "cannot download " + binary + " from " + latest},
 		{"checksum mismatch", func(t *testing.T, in *installer) {
 			t.Helper()
-			in.write(t, "latest", binary, fakeBinary("0.2.0", "amd64")+"# changed\n")
+			in.write(t, "latest", binary, fakeBinary("0.2.0", "linux-amd64")+"# changed\n")
 		}, nil, binary + " does not match its checksum in ikeward.sha256 of " + latest},
 		{"does not run", func(t *testing.T, in *installer) {
 			t.Helper()
@@ -78,9 +82,9 @@ func refusals() []refusal {
 }
 
 // The installer refuses, leaving the ikeward installed unchanged and no temporary file. It refuses
-// without curl or sha256sum, without a release or a latest tag vX.Y.Z, and without the binary's
-// checksum or the binary. It refuses a binary that does not match its checksum, and one that does
-// not run.
+// without curl, or without both sha256sum and shasum. It refuses without a release or a latest tag
+// vX.Y.Z, and without the binary's checksum or the binary. It refuses a binary that does not match
+// its checksum, and one that does not run.
 func TestInstallRefuses(t *testing.T) {
 	t.Parallel()
 	for _, test := range refusals() {
@@ -88,7 +92,7 @@ func TestInstallRefuses(t *testing.T) {
 			t.Parallel()
 			in := newInstaller(t)
 			in.publish(t, "latest", "0.2.0")
-			old := fakeBinary("0.1.0", "amd64")
+			old := fakeBinary("0.1.0", "linux-amd64")
 			in.publish(t, "v0.1.0", "0.1.0")
 			if got := in.run(t, "sh", installScript(t),
 				map[string]string{"IKEWARD_VERSION": "0.1.0"}); got.code != 0 {

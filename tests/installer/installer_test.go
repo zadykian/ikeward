@@ -10,23 +10,16 @@
 package installer
 
 import (
-	"crypto/sha256"
 	"errors"
-	"fmt"
 	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
 	"testing"
 )
-
-// arches are those the releases publish ikeward for, as they name the binaries:
-// ikeward-linux-ARCH.
-var arches = []string{"amd64", "arm64"}
 
 // fakeUname and fakeID say what FAKE_UNAME_S, FAKE_UNAME_M and FAKE_UID say: the system, the
 // machine and the user's ID. fakeRefuse logs each run to FAKE_TOOL_LOG and fails. As mkdir,
@@ -45,23 +38,6 @@ printf '%s %s\n' "${0##*/}" "$*" >>"$FAKE_TOOL_LOG"
 exit 1
 `
 )
-
-// TestMain skips the installer's tests on macOS, which lacks the sha256sum they link, until
-// install.sh installs a binary there.
-func TestMain(m *testing.M) {
-	if runtime.GOOS == "darwin" {
-		fmt.Println("skipped: macOS has no sha256sum, and install.sh no binary for it yet")
-		os.Exit(0)
-	}
-	os.Exit(m.Run())
-}
-
-// fakeBinary is the script a release of version serves as ikeward for arch. It prints
-// "ikeward version VERSION" for --version, as ikeward does, and fails for anything else.
-func fakeBinary(version, arch string) string {
-	return "#!/bin/sh\n# ikeward-linux-" + arch + "\n[ \"$*\" = --version ] || exit 2\n" +
-		"echo 'ikeward version " + version + "'\n"
-}
 
 // installer is a world for install.sh: the releases its curl serves, the tools on its PATH, and
 // the directory it installs into, which it makes itself. It runs in work, an empty directory.
@@ -83,7 +59,12 @@ type result struct {
 
 func newInstaller(t *testing.T) *installer {
 	t.Helper()
-	root := t.TempDir()
+	// A path with no link, as macOS's TMPDIR is under /var, a link: sh's pwd gives it so, and the
+	// fake curl compares it with FAKE_ROOT.
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	in := &installer{
 		root:     root,
 		releases: filepath.Join(root, "releases"),
@@ -103,10 +84,17 @@ func newInstaller(t *testing.T) *installer {
 		"id": fakeID} {
 		in.fake(t, name, script)
 	}
-	// The real tools the installer and the fake curl run.
-	for _, name := range []string{"awk", "cat", "chmod", "mkdir", "mktemp", "mv", "rm",
-		"sha256sum"} {
+	// The real tools the installer and the fake curl run, and each tool of sums the host has.
+	for _, name := range []string{"awk", "cat", "chmod", "find", "mkdir", "mktemp", "mv", "rm"} {
 		in.link(t, name)
+	}
+	for _, name := range sums {
+		if _, err := exec.LookPath(name); err == nil {
+			in.link(t, name)
+		}
+	}
+	if !in.has("sha256sum") && !in.has("shasum") {
+		t.Fatalf("neither of %q is installed", sums)
 	}
 	return in
 }
@@ -148,6 +136,16 @@ func (in *installer) fake(t *testing.T, name, script string) {
 	in.faked[name] = true
 }
 
+// sums are the tools install.sh takes a checksum by, the first that its PATH holds: macOS has
+// shasum alone.
+var sums = []string{"sha256sum", "shasum"}
+
+// has tells whether the installer's PATH holds the tool name.
+func (in *installer) has(name string) bool {
+	_, err := os.Lstat(filepath.Join(in.tools, name))
+	return err == nil
+}
+
 // remove takes the tool name off the installer's PATH.
 func (in *installer) remove(t *testing.T, name string) {
 	t.Helper()
@@ -156,74 +154,13 @@ func (in *installer) remove(t *testing.T, name string) {
 	}
 }
 
-// publish makes a release of version at tag: a binary for each architecture, and ikeward.sha256
-// listing them as make build does. At latest, it makes the release at vVERSION the latest one.
-func (in *installer) publish(t *testing.T, tag, version string) {
-	t.Helper()
-	if tag == "latest" {
-		tag = "v" + version
-		in.makeLatest(t, tag)
-	}
-	var sums strings.Builder
-	for _, arch := range arches {
-		name, content := "ikeward-linux-"+arch, fakeBinary(version, arch)
-		in.write(t, tag, name, content)
-		fmt.Fprintf(&sums, "%x  %s\n", sha256.Sum256([]byte(content)), name)
-	}
-	in.write(t, tag, "ikeward.sha256", sums.String())
-}
-
-// makeLatest makes tag, whatever it holds, the latest release's, as GitHub's redirect names it.
-func (in *installer) makeLatest(t *testing.T, tag string) {
-	t.Helper()
-	if err := os.MkdirAll(in.releases, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(in.releases, "latest"), []byte(tag), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// write writes the file name of the release at tag, or of the latest one at latest.
-func (in *installer) write(t *testing.T, tag, name, content string) {
-	t.Helper()
-	dir := filepath.Join(in.releases, in.tag(t, tag))
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// unpublish removes the file name from the release at tag, or from the latest one at latest.
-func (in *installer) unpublish(t *testing.T, tag, name string) {
-	t.Helper()
-	if err := os.Remove(filepath.Join(in.releases, in.tag(t, tag), name)); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// tag is tag, or the latest release's at latest.
-func (in *installer) tag(t *testing.T, tag string) string {
-	t.Helper()
-	if tag != "latest" {
-		return tag
-	}
-	data, err := os.ReadFile(filepath.Join(in.releases, "latest"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(data)
-}
-
 // run pipes script into shell, as root on an x86_64 Linux and into in.dir, but for what env
 // says.
 func (in *installer) run(t *testing.T, shell, script string, env map[string]string) result {
 	t.Helper()
 	vars := map[string]string{
-		"PATH": in.tools, "FAKE_ROOT": in.root, "FAKE_RELEASES": in.releases,
-		"FAKE_CURL_LOG": in.log, "FAKE_TOOL_LOG": in.toolLog,
+		"PATH": in.tools, "IKEWARD_PATH": in.tools, "FAKE_ROOT": in.root,
+		"FAKE_RELEASES": in.releases, "FAKE_CURL_LOG": in.log, "FAKE_TOOL_LOG": in.toolLog,
 		"FAKE_UNAME_S": "Linux", "FAKE_UNAME_M": "x86_64", "FAKE_UID": "0",
 		"IKEWARD_INSTALL_DIR": in.dir,
 	}

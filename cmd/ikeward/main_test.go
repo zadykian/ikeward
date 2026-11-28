@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/zadykian/ikeward/internal/files"
 )
 
 func TestVersion(t *testing.T) {
@@ -67,6 +69,21 @@ func TestHelp(t *testing.T) {
 		for _, fault := range helpFaults(args, rootHelp) {
 			t.Error(fault)
 		}
+	}
+}
+
+// On macOS, the root's help speaks of a Mac, switched by on and off, and not of this server. It
+// does not promise that nothing leaves by the uplink: a reboot removes the floors.
+func TestMacOSHelp(t *testing.T) {
+	var out bytes.Buffer
+	if err := run([]string{"--help"}, system{os: files.MacOS, stdout: &out}); err != nil {
+		t.Fatal(err)
+	}
+	if help := out.String(); !strings.HasPrefix(help, macOSRootLong+"\n") ||
+		strings.Contains(help, "this server") ||
+		!strings.Contains(help, "A reboot removes the floors") {
+		t.Errorf("the help does not start with macOS's text, names this server, or leaves out "+
+			"that a reboot removes the floors:\n%s", help)
 	}
 }
 

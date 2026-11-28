@@ -10,6 +10,7 @@ paths:
   - "internal/install/dirs.go"
   - "internal/install/layout.go"
   - "internal/onoff/**"
+  - "tests/macos/**"
   - "Makefile"
   - ".github/workflows/ci.yml"
 ---
@@ -69,8 +70,9 @@ what one system alone compiles from what both do.
   LAN subnet is. A socket bound to an uplink skips a gateway route, a floor too, by XNU's source,
   untried. A pf rule would close both. None is here.
 - `route(8)` runs by `/sbin/route`: root's PATH under `sudo` is the user's.
-- Not `route change`, whose effect on a reject flag is untried, and not a routing socket, so that
-  a person can run `route(8)` again.
+- Not `route change`, which kept a floor's reject flag on the runner (`-interface lo0` left a
+  reject route, `tests/macos` logs it), and not a routing socket, so that a person can run
+  `route(8)` again.
 - A /32 has no halves, so `routing.MacOSFloorRefusal` refuses a /32 floor, and names its /31, for
   macOS's `install`.
 - `Utuns`, `ResolverFiles`, `Launchd`, `Stop` and `RouteTable` have no build tag: their tests run
@@ -119,11 +121,15 @@ what one system alone compiles from what both do.
 
 - `make vet` and `make golangci-lint` read the module for the host, then with
   `GOOS=darwin GOARCH=arm64`. That stands on the `go vet` and `golangci-lint run` lines alone,
-  never on `make` or `go run`. `make lint-file` lints darwin too, and `govulncheck` and `licenses`
-  take darwin/arm64 beside `PLATFORMS`.
+  never on `make` or `go run`. `make lint-file` lints darwin too. `PLATFORMS` holds darwin/arm64,
+  which `make build` and `govulncheck` take, and `licenses` and `notices` read darwin's modules.
 - `GOOS=darwin GOARCH=arm64 go vet ./...` compiles darwin's files and their tests on Linux, and
   runs none. CI's `macos` job, on macOS on arm64, is the one place where they run.
-- `tests/installer` skips on macOS, which has no `sha256sum`.
+- `tests/macos` runs `route(8)`, launchd, charon and swanctl on that runner, as root: the one test
+  that changes its host ([the test on macOS](../../docs/development.md#the-test-on-macos)). There,
+  `RouteTable`'s `Holder` gives `lo0` in the utun's place.
+- `tests/installer` runs on macOS too, where `install.sh` takes the checksum by `shasum`. Its
+  temporary directory is a path with no link, as macOS's `TMPDIR` lies under `/var`, a link.
 - macOS caps a Unix socket's path at 104 bytes, which a path under its `TMPDIR` can pass. A test's
   socket goes under a short directory of `/tmp`, as the fake charon's does.
 
@@ -137,8 +143,10 @@ what one system alone compiles from what both do.
   `files.MacOSSocket`, which `strongswan.conf` sets for each. The job, `files.MacOSLabel`, runs
   Homebrew's charon by its `opt` link, starts as launchd loads it, and is never kept alive. Its
   plist lies outside `/Library/LaunchDaemons`, so nothing loads it at boot.
-- `strongswan.conf` sets `charon.load` to `files.macOSPlugins`, without stroke and osx-attr. A
-  `load = no` per plugin does nothing without `load_modular`: charon would take Homebrew's list.
+- `strongswan.conf` sets `charon.load` to `files.macOSPlugins`: the plugins of Homebrew's build,
+  kernel-pfkey and kernel-pfroute among them, without stroke and osx-attr. A `load = no` per
+  plugin does nothing without `load_modular`: charon would take Homebrew's list. Without
+  kernel-pfkey, charon stops at start, and its VICI socket is left with no listener.
 - The records, `settings` among them, lie under `files.MacOSRecords`, `/var/db/ikeward`, in place
   of Linux's `/var/lib/ikeward`, which macOS lacks. `files.MacOSSettings` is `settings`' place.
   `install.System`'s `OS` picks the records: macOS keeps `installed` and `pending-steps` alone.
