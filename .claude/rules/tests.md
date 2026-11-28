@@ -13,16 +13,17 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
 
 ## What runs
 
-- Unit tests never touch the host's VPN or network. None runs `swanctl`, `ip`, `nft`, `resolvectl`
-  or `systemctl`, or opens VICI, netlink or nftables on the host.
+- Unit tests never touch the host's VPN or network. None runs `swanctl`, `ip`, `nft`, `resolvectl`,
+  `systemctl`, `launchctl` or `route`, or opens VICI, netlink or nftables on the host.
 - A package's tests reach the system through its small interfaces, with fakes: `Files`, `Runner`,
   `Route`, `NAT`, `Kernel`, `Tables`, `Tunnel`, `Charon`, `Network`, `Resolver`, `Checker` and
-  `Clock`, as CLAUDE.md's layout lists them.
+  `Clock`, as CLAUDE.md's layout lists them, and updown's `Stops`, as macos.md does.
 - `internal/host`'s tests touch a temporary directory, in-memory pipes and fakes. A fake charon
   listens on a socket in a temporary directory, a fake kernel answers nftables' batches and reads,
-  and a fake DNS server answers on a pipe. They run sh alone, through `host.Commands`, and no
-  command that reaches the network or the VPN. Its netlink calls, and nftables against a kernel,
-  are checked in containers only.
+  and a fake DNS server answers on a pipe. A fake `route` holds macOS's one table, and drops a
+  utun's routes as it ends. They run sh alone, through `host.Commands`, and no command that
+  reaches the network or the VPN. Its netlink calls, and nftables against a kernel, are checked
+  in containers only.
 - `tests/installer` installs into a directory of the test's, through `IKEWARD_INSTALL_DIR`, never
   `/usr/local/sbin`. A fake `curl`, `uname`, `id` and `less` stand in, and the `PATH` holds nothing
   else but the tools the script runs. The fake `curl` serves the test's releases and writes only
@@ -74,7 +75,7 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
   `dirs_test.go`, the directories install makes first and uninstall removes.
 - `internal/updown`: `updown_test.go`, `Run` as the tunnel goes up, the ranges it learns or
   refuses, and its errors. `down_test.go`, the tunnel going down, as strongSwan stops or another
-  SA grants the range.
+  SA grants the range. `source_test.go`, the virtual address that `Run` gives `Route`.
 - `internal/status`: `status_test.go`, a healthy run, the resolver left unasked and the error its
   check keeps; `tunnel_test.go`, the SAs and their ranges. `dns_test.go`, the DNS check;
   `nat_test.go`, the NAT check; `routing_test.go`, the route and floor checks of learned ranges;
@@ -82,7 +83,7 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
   their limit and errors; `unmendable_test.go`, the failures a restart doesn't mend;
   `routing_test.go`, the routing's repairs. `internal/routing`: `routing_test.go`;
   `learned_test.go`, the record of learned ranges and their floors; `refusal_test.go`, the ranges
-  refused; `settings_test.go`, `ReadSettings`.
+  refused, a range's halves and the floors macOS refuses; `settings_test.go`, `ReadSettings`.
 - `internal/host`, `internal/files`, `tools/sizecheck`, `tools/denycheck` and `tools/valemirror`:
   `NAME_test.go` beside `NAME.go`, and `run_test.go` for a tool's `run`, in `main.go`.
   `tools/valemirror/gate_test.go` runs `tools/valecheck` and Vale on a Markdown file and a Go

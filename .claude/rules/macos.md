@@ -30,6 +30,43 @@ what one system alone compiles from what both do.
 - A name that one system's files alone use lives in that system's files: golangci-lint's `unused`
   reads darwin's build too.
 
+## internal/host on macOS
+
+- `system_linux.go` and `system_darwin.go` give each system's `VICISocket` and the variables that
+  `Commands` adds. On macOS they are `/var/run/ikeward.vici`, `STRONGSWAN_CONF` and `SWANCTL_DIR`,
+  ikeward's files under `/etc/ikeward`, as charon reads them.
+- No link name is fixed: `Utuns.Holding` finds the utun that holds the virtual address. darwin's
+  `bindTo` binds the probe to that link by `IP_BOUND_IF`.
+- `ResolverFiles` writes `/etc/resolver/DOMAIN`, mode 0644, whose first line names ikeward. It
+  leaves a file without that line, which passes status where it names the resolver.
+- `Launchd` runs charon as ikeward's job by `launchctl bootstrap system PLIST` and
+  `bootout system/LABEL`. Its state is `print system/LABEL`'s exit status, 0 or 113, and VICI's
+  answer. print's text is no interface, as launchctl(1) says.
+- `Stop` is `/var/run/ikeward.stopping`, which off writes before it ends the SA and removes after
+  the bootout. updown's `Stops` reads it where set, in systemctl's place. Tests fake `Stops`.
+- `RouteTable` is macOS's one table, through `route(8)`, which holds one route to a prefix at most.
+  A floor is a reject route by `127.0.0.1`, on `lo0`, so that it outlives the utun.
+- A grant's route goes through the utun that holds `PLUTO_MY_SOURCEIP`, which updown passes to
+  `Route`. That route is the grant inside a wider floor, and the grant's halves over a floor at
+  the grant. Either wins by length, and XNU drops it with the utun.
+- Before an add or a delete, `route -n get` reads the prefix's own route. `RouteTable` adds where
+  there is none, and fails on another's route, which it names. It removes its own reject or a
+  route through its utun, and leaves any other. Any reject at a prefix is a floor.
+- A reauthentication gives the new SA a utun of its own, and ends the old one with its routes.
+  Where the other SA holds another virtual address, updown's keep calls `MoveRoute`. It removes
+  the route through the old utun, and sets it through the new. The floor holds between.
+- The floor and the grant hold by length in the one table. No rule comes before it, as table 220's
+  does on Linux. A longer route to part of a range wins over both, as a DHCP option 121 route or a
+  LAN subnet is. A socket bound to an uplink skips a gateway route, a floor too, by XNU's source,
+  untried. A pf rule would close both. None is here.
+- `route(8)` runs by `/sbin/route`: root's PATH under `sudo` is the user's.
+- Not `route change`, whose effect on a reject flag is untried, and not a routing socket, so that
+  a person can run `route(8)` again.
+- A /32 has no halves, so `routing.MacOSFloorRefusal` refuses a /32 floor, and names its /31, for
+  macOS's `install`.
+- `Utuns`, `ResolverFiles`, `Launchd`, `Stop` and `RouteTable` have no build tag: their tests run
+  on Linux, on fakes and a temporary directory.
+
 ## The checks
 
 - `make vet` and `make golangci-lint` read the module for the host, then with

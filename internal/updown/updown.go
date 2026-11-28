@@ -8,7 +8,7 @@
 // removes the routes too as the address the server assigned leaves the link. ikeward routing's
 // rules look the table up after the server's own networks. The package reaches the routes and
 // floors through Route, the record through Files, strongSwan through status.Tunnel, and systemd
-// through Runner, which unit tests replace with fakes.
+// through Runner, or off's mark on macOS through Stops. Unit tests replace each with a fake.
 package updown
 
 import (
@@ -32,13 +32,17 @@ const (
 	Down = "down-client"
 )
 
-// Route is the kernel's routes through files.Link in files.Table, and the floors there.
+// Route is the kernel's routes through files.Link in files.Table, and the floors there. src is
+// the virtual address, which the tunnel's link holds: macOS finds its utun by it.
 type Route interface {
 	// SetRoute routes dst through files.Link in files.Table, in place of any route there to dst of
 	// metric 0.
-	SetRoute(dst netip.Prefix) error
+	SetRoute(dst netip.Prefix, src netip.Addr) error
 	// RemoveRoute removes the route to dst through files.Link from files.Table, where it exists.
-	RemoveRoute(dst netip.Prefix) error
+	RemoveRoute(dst netip.Prefix, src netip.Addr) error
+	// MoveRoute moves the route to dst from the tunnel that holds from to the one that holds to,
+	// where the virtual address changed. Where the link is fixed, it sets the route again.
+	MoveRoute(dst netip.Prefix, from, to netip.Addr) error
 	// SetFloor makes dst unreachable in files.Table at routing.FloorMetric, in place of any route
 	// there to dst of that metric.
 	SetFloor(dst netip.Prefix) error
@@ -48,6 +52,12 @@ type Route interface {
 type Runner interface {
 	// Run runs the program name with args and no input, and returns what it printed on stdout.
 	Run(name string, args ...string) (string, error)
+}
+
+// Stops says whether strongSwan stops, in systemctl's place.
+type Stops interface {
+	// Stopping is whether strongSwan stops, or an error where it cannot tell.
+	Stopping() (bool, error)
 }
 
 // System is what updown reads and changes.
@@ -61,8 +71,11 @@ type System struct {
 	// Tunnel is strongSwan, which must list its IKE SAs without waiting for the one it runs
 	// updown for.
 	Tunnel status.Tunnel
-	// Runner runs systemctl, which says whether strongSwan stops.
+	// Runner runs systemctl, which says whether strongSwan stops, where Stops is nil.
 	Runner Runner
+	// Stops says whether strongSwan stops where systemd does not run it: on macOS, off's mark,
+	// as host.Stop reads it.
+	Stops Stops
 	// Env is the environment strongSwan runs updown in: os.Getenv on a live system.
 	Env func(key string) string
 	// Out is where it says what it did, which strongSwan logs.
@@ -124,6 +137,17 @@ func (s System) granted() (netip.Prefix, netip.Addr, error) {
 	return dst.Masked(), peer.Unmap(), nil
 }
 
+// source is the virtual address that the server assigned, which strongSwan names in
+// PLUTO_MY_SOURCEIP, or the zero address where strongSwan names none. Route says whether it needs
+// one.
+func (s System) source() netip.Addr {
+	src, err := netip.ParseAddr(s.Env("PLUTO_MY_SOURCEIP"))
+	if err != nil {
+		return netip.Addr{}
+	}
+	return src.Unmap()
+}
+
 // refuse passes over dst, which routing.Refusal refuses for why: no route, floor or record, and
 // no error, so that the SA stays up for the ranges updown takes. As the tunnel goes up, it records
 // peer, so that ikeward routing passes over such a range too, where one is written by hand.
@@ -142,7 +166,7 @@ func (s System) refuse(verb string, dst netip.Prefix, peer netip.Addr, why strin
 // first, as the tunnel carries nothing for dst without it. The floor and the record keep dst's
 // traffic off the default route once the tunnel goes down, until boot and after.
 func (s System) learn(dst netip.Prefix, peer netip.Addr) error {
-	if err := s.Route.SetRoute(dst); err != nil {
+	if err := s.Route.SetRoute(dst, s.source()); err != nil {
 		return fmt.Errorf("cannot route %s through %s in table %d: %w", dst, files.Link,
 			files.Table, err)
 	}
@@ -170,8 +194,9 @@ func (s System) learn(dst netip.Prefix, peer netip.Addr) error {
 // reauthentication before it deletes the old ones, so the old SA's Down comes after the new one's
 // Up. Where strongSwan cannot say, the route stays, and down fails.
 func (s System) down(ctx context.Context, dst netip.Prefix) error {
-	// As systemd stops or restarts strongSwan, charon runs down for each SA it closes, but no
-	// longer answers VICI, and no SA stays up: down removes the route without asking.
+	// As systemd stops or restarts strongSwan, or off stops charon on macOS, charon runs down for
+	// each SA it closes. It no longer answers VICI, and no SA stays up: down removes the route
+	// without asking.
 	stopping, stateErr := s.stopping()
 	if stopping {
 		return s.remove(dst, ", as strongSwan stops")
@@ -188,31 +213,52 @@ func (s System) down(ctx context.Context, dst netip.Prefix) error {
 		err = fmt.Errorf("cannot ask strongSwan whether another SA grants %s, so its route "+
 			"stays:\n  %w", dst, err)
 		if stateErr != nil {
-			err = fmt.Errorf("%w\n  nor can systemd say whether it stops: %w", err, stateErr)
+			err = fmt.Errorf("%w\n  %w", err, stateErr)
 		}
 		return err
 	}
-	if status.Grants(sas, dst) {
-		return s.keep(dst)
+	if granter, ok := status.Granter(sas, dst); ok {
+		return s.keep(dst, granter)
 	}
 	return s.remove(dst, "")
 }
 
-// stopping is whether systemd is stopping strongSwan's unit, to stop or to restart it. It also
-// returns systemctl's error where systemctl cannot say, as where systemd does not run strongSwan.
+// stopping is whether systemd is stopping strongSwan's unit, to stop or to restart it. Where Stops
+// is set, it says instead. The error says why neither can tell, as where systemd does not run
+// strongSwan.
 func (s System) stopping() (bool, error) {
+	if s.Stops != nil {
+		stopping, err := s.Stops.Stopping()
+		if err != nil {
+			return false, fmt.Errorf("nor can ikeward tell whether off stops charon: %w", err)
+		}
+		return stopping, nil
+	}
 	state, err := s.Runner.Run("systemctl", "show", "--property=ActiveState", "--value",
 		files.StrongSwan)
 	if err != nil {
-		return false, fmt.Errorf("systemctl show %s: %w", files.StrongSwan, err)
+		return false, fmt.Errorf("nor can systemd say whether it stops: systemctl show %s: %w",
+			files.StrongSwan, err)
 	}
 	return strings.TrimSpace(state) == deactivating, nil
 }
 
 // keep sets the route to dst again, for another SA that grants it, then says so. strongSwan logs
 // what updown prints in reads of 127 bytes at most, so each line fits in one.
-func (s System) keep(dst netip.Prefix) error {
-	if err := s.Route.SetRoute(dst); err != nil {
+func (s System) keep(dst netip.Prefix, to netip.Addr) error {
+	from := s.source()
+	var err error
+	switch {
+	case !to.IsValid() || to == from:
+		err = s.Route.SetRoute(dst, from)
+	case !from.IsValid():
+		err = s.Route.SetRoute(dst, to)
+	default:
+		// The other SA holds another address, and macOS gave it its own utun. This SA's utun ends
+		// with it, and takes the route along.
+		err = s.Route.MoveRoute(dst, from, to)
+	}
+	if err != nil {
 		return fmt.Errorf("cannot route %s through %s in table %d: %w", dst, files.Link,
 			files.Table, err)
 	}
@@ -222,7 +268,7 @@ func (s System) keep(dst netip.Prefix) error {
 
 // remove removes the route to dst, then says so, ended by why. dst's floor stays.
 func (s System) remove(dst netip.Prefix, why string) error {
-	if err := s.Route.RemoveRoute(dst); err != nil {
+	if err := s.Route.RemoveRoute(dst, s.source()); err != nil {
 		return fmt.Errorf("cannot remove the route to %s through %s from table %d: %w", dst,
 			files.Link, files.Table, err)
 	}

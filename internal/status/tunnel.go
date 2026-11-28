@@ -40,12 +40,7 @@ func newTunnel(sas []IKESA, err error) tunnel {
 		}
 	}
 	if t.up != nil {
-		for _, v := range t.up.VIPs {
-			if a, err := netip.ParseAddr(v); err == nil && a.Unmap().Is4() {
-				t.vip = a.Unmap()
-				break
-			}
-		}
+		t.vip = firstVIP(*t.up)
 	}
 	return t
 }
@@ -54,15 +49,32 @@ func newTunnel(sas []IKESA, err error) tunnel {
 // dst is one of that CHILD SA's Ranges. Up means what the IKE SA and CHILD SA checks take it to
 // mean.
 func Grants(sas []IKESA, dst netip.Prefix) bool {
+	_, ok := Granter(sas, dst)
+	return ok
+}
+
+// Granter is the first IKE SA that Grants dst: the IPv4 address that the server assigned it, or the
+// zero address where it holds none. It says whether an SA grants dst at all.
+func Granter(sas []IKESA, dst netip.Prefix) (netip.Addr, bool) {
 	for _, sa := range sas {
 		if sa.State != established && sa.State != rekeying {
 			continue
 		}
 		if c := child(sa); c != nil && slices.Contains(Ranges(c.RemoteTS), dst) {
-			return true
+			return firstVIP(sa), true
 		}
 	}
-	return false
+	return netip.Addr{}, false
+}
+
+// firstVIP is the first IPv4 address that the server assigned sa, or the zero address.
+func firstVIP(sa IKESA) netip.Addr {
+	for _, v := range sa.VIPs {
+		if a, err := netip.ParseAddr(v); err == nil && a.Unmap().Is4() {
+			return a.Unmap()
+		}
+	}
+	return netip.Addr{}
 }
 
 // Ranges are the IPv4 ranges of traffic selectors as strongSwan lists them, once each, in order.

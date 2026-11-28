@@ -10,10 +10,6 @@ import (
 	"github.com/zadykian/ikeward/internal/status"
 )
 
-// VICISocket is where charon, strongSwan's daemon, takes VICI's commands: the socket the packaged
-// vici.conf gives, which only root may open.
-const VICISocket = "/run/charon.vici"
-
 // VICI is charon, which takes VICI's commands on the socket Socket.
 type VICI struct {
 	Socket string
@@ -35,6 +31,20 @@ func (v VICI) IKESAs(ctx context.Context, conn string) ([]status.IKESA, error) {
 		}
 	}
 	return stream(ctx, v.Socket, "list-sas", "list-sa", in, ikeSAs)
+}
+
+// Answers asks charon for its version, which a charon that runs gives at once, and returns why
+// it does not answer, or nil.
+func (v VICI) Answers(ctx context.Context) error {
+	session, err := vici.NewSession(vici.WithSocketPath(v.Socket))
+	if err != nil {
+		return fmt.Errorf("%s: %w", v.Socket, reason(err))
+	}
+	defer session.Close() //nolint:errcheck // read only: closing loses nothing
+	if _, err := session.Call(ctx, "version", vici.NewMessage()); err != nil {
+		return fmt.Errorf("version: %w", err)
+	}
+	return nil
 }
 
 // stream sends charon the command cmd with in, and reads with read the events named event that

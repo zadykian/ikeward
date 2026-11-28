@@ -3,10 +3,15 @@ package host
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
+	"fmt"
 	"io"
+	"maps"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/strongswan/govici/vici"
@@ -146,4 +151,137 @@ func message(t *testing.T, pairs ...any) *vici.Message {
 		}
 	}
 	return m
+}
+
+// tableEntry is a route of fakeRouteCmd's table: through link, by gateway where it has one.
+type tableEntry struct {
+	gateway, link string
+	reject        bool
+}
+
+// fakeRouteCmd is route(8) over one table, as XNU holds it: one route to a prefix at most, and the
+// routes through a utun dropped as the utun ends. get with -net answers a prefix's own route
+// alone, and with -host the longest that holds the address. Its links are a utun that holds vip,
+// until it ends, and one that holds newVIP. It runs /sbin/route alone, records the commands that
+// change the table as route, and fails each that errs names.
+type fakeRouteCmd struct {
+	table   map[netip.Prefix]tableEntry
+	ended   bool
+	errs    map[string]error
+	changed []string
+}
+
+// vip is the virtual address that utun4 holds, and newVIP the one that utun5 holds.
+var vip, newVIP = netip.MustParseAddr("203.0.113.130"), netip.MustParseAddr("203.0.113.132")
+
+// errNotInTable is route(8)'s error where the table holds no such route, as Commands returns it.
+var errNotInTable = errors.New("exit status 1: route: writing to routing socket: not in table")
+
+// newRouteCmd is route(8) over a table that holds a default route by en0, and routes.
+func newRouteCmd(routes map[string]tableEntry) *fakeRouteCmd {
+	f := &fakeRouteCmd{table: map[netip.Prefix]tableEntry{
+		netip.MustParsePrefix("0.0.0.0/0"): {gateway: "192.168.1.1", link: "en0"}}}
+	for p, e := range routes {
+		f.table[netip.MustParsePrefix(p)] = e
+	}
+	return f
+}
+
+// routeTable is a RouteTable on f, and on its links.
+func (f *fakeRouteCmd) routeTable() RouteTable {
+	return RouteTable{Runner: f, Utuns: Utuns{list: f.links}}
+}
+
+func (f *fakeRouteCmd) links() ([]linkAddrs, error) {
+	links := []linkAddrs{{"utun5", []netip.Prefix{netip.PrefixFrom(newVIP, 32)}}}
+	if !f.ended {
+		links = append(links, linkAddrs{"utun4", []netip.Prefix{netip.PrefixFrom(vip, 32)}})
+	}
+	return links, nil
+}
+
+// end ends utun4, and XNU drops the routes through it.
+func (f *fakeRouteCmd) end() {
+	f.ended = true
+	maps.DeleteFunc(f.table, func(_ netip.Prefix, e tableEntry) bool { return e.link == "utun4" })
+}
+
+func (f *fakeRouteCmd) Run(name string, args ...string) (string, error) {
+	command := strings.Join(append([]string{"route"}, args...), " ")
+	if err := f.errs[command]; err != nil {
+		return "", err
+	}
+	if len(args) < 5 || name != routeProgram || args[0] != "-n" || args[2] != "-inet" {
+		return "", fmt.Errorf("unknown command %s", command)
+	}
+	p, err := netip.ParsePrefix(args[4])
+	if args[3] == "-host" {
+		p, err = netip.ParsePrefix(args[4] + "/32")
+	}
+	if err != nil {
+		return "", err
+	}
+	if args[1] == "get" {
+		return f.get(p, args[3] == "-host")
+	}
+	f.changed = append(f.changed, command)
+	_, exists := f.table[p]
+	switch more := strings.Join(args[5:], " "); {
+	case args[1] == "delete" && exists:
+		delete(f.table, p)
+	case args[1] == "delete":
+		return "", errNotInTable
+	case exists:
+		return "", errors.New("exit status 1: route: writing to routing socket: File exists")
+	case more == "127.0.0.1 -reject":
+		f.table[p] = tableEntry{gateway: "127.0.0.1", link: "lo0", reject: true}
+	case strings.HasPrefix(more, "-interface "):
+		f.table[p] = tableEntry{link: strings.TrimPrefix(more, "-interface ")}
+	default:
+		return "", fmt.Errorf("unknown command %s", command)
+	}
+	return "", nil
+}
+
+// get prints the route to p as route get does, or fails as where there is none. With -host, it
+// prints the longest that holds p's address.
+func (f *fakeRouteCmd) get(p netip.Prefix, host bool) (string, error) {
+	dst, ok := p, false
+	if _, ok = f.table[p]; !ok && host {
+		for q := range f.table {
+			if q.Contains(p.Addr()) && (!ok || q.Bits() > dst.Bits()) {
+				dst, ok = q, true
+			}
+		}
+	}
+	if !ok {
+		return "", errNotInTable
+	}
+	return printRoute(p.Addr(), dst, f.table[dst]), nil
+}
+
+// printRoute is route get's output for to, whose route goes to dst as e says.
+func printRoute(to netip.Addr, dst netip.Prefix, e tableEntry) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "   route to: %s\n", to)
+	flags := "UP,DONE,STATIC"
+	switch dst.Bits() {
+	case 0:
+		b.WriteString("destination: default\n       mask: default\n")
+	case 32:
+		fmt.Fprintf(&b, "destination: %s\n", dst.Addr())
+		flags += ",HOST"
+	default:
+		fmt.Fprintf(&b, "destination: %s\n       mask: %s\n", dst.Addr(),
+			net.IP(net.CIDRMask(dst.Bits(), 32)))
+	}
+	if e.gateway != "" {
+		fmt.Fprintf(&b, "    gateway: %s\n", e.gateway)
+		flags += ",GATEWAY"
+	}
+	if e.reject {
+		flags += ",REJECT"
+	}
+	fmt.Fprintf(&b, "  interface: %s\n      flags: <%s>\n", e.link, flags)
+	return b.String()
 }
