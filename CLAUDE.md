@@ -29,9 +29,10 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
   remote network's ranges. The drop-in sets `routing_table = 0`: charon makes no rule. The unit runs
   `ikeward routing` before `network-pre.target` and strongSwan, after `nftables.service`, with no
   default dependencies. `SettingsFile`, `/var/lib/ikeward/settings`, holds `Settings`: the remote
-  network's resolver, domains, probe and floors, from `install`'s flags. The files in `testdata/`
-  are those of two profiles. `Credentials` gives the certificate, the CA and the key, `0600`, in
-  PEM.
+  network's resolver, domains, probe and floors, from `install`'s flags. `Credentials` gives the
+  certificate, the CA and the key, `0600`, in PEM. `Generate` and `Credentials` take the system,
+  `Linux` or `MacOS`, whose files `testdata/SYSTEM` holds for two profiles. macOS's, its settings
+  under `/var/db/ikeward` among them, are in [macos.md](.claude/rules/macos.md).
 - `internal/routing`: `routing`, which `ikeward-routing.service` runs as the server boots. Through
   netlink, it adds `Rules` where missing, `32000: lookup main suppress_prefixlength 0` and
   `32001: lookup 220 suppress_prefixlength 0`, then removes any other rule of table 220, as
@@ -55,7 +56,8 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
   `ip ikeward`, the rules and table 220's routes. The files `/var/lib/ikeward/installed` lists go
   with `routing.Learned` and both journals, and `ikeward0` last. Tests fake `Files`, `Runner`,
   `Tables`, `Charon` and `Network`, which adds links, and the removal of rules and routes, to
-  `status.Network`.
+  `status.Network`. `System.OS` picks the records and the directories that
+  `install` makes first and `uninstall` removes: macOS's are in [macos.md](.claude/rules/macos.md).
 - `internal/status`: `status`, the watchdog's checks, read-only. They read the IKE SA and the CHILD
   SA through VICI, and through netlink, the address on `ikeward0`, the rules, and table 220's routes
   through `ikeward0`. The route check wants one for each range of the CHILD SA's remote traffic

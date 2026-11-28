@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zadykian/ikeward/internal/files"
 	"github.com/zadykian/ikeward/internal/routing"
 )
 
@@ -44,7 +45,8 @@ func TestUninstall(t *testing.T) {
 	network.rules = slices.Insert(network.rules, 1, routing.Rule{Priority: 220, Table: 220,
 		SuppressPrefixlen: -1})
 	var out bytes.Buffer
-	err := System{Files: f, Runner: r, Tables: tables, Network: network, Out: &out}.Uninstall()
+	err := System{OS: files.Linux, Files: f, Runner: r, Tables: tables, Network: network,
+		Out: &out}.Uninstall()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +123,7 @@ func TestUninstallMissingUnits(t *testing.T) {
 				lacks(r, unit)
 			}
 			tables, network := withNAT(), home()
-			if err := (System{Files: f, Runner: r, Tables: tables, Network: network,
+			if err := (System{OS: files.Linux, Files: f, Runner: r, Tables: tables, Network: network,
 				Out: &bytes.Buffer{}}).Uninstall(); err != nil {
 				t.Fatal(err)
 			}
@@ -155,7 +157,7 @@ func TestUninstallNothing(t *testing.T) {
 	for _, dryRun := range []bool{false, true} {
 		f, r, tables, network := newFakeFiles(), newFakeRunner(), withNAT(), home()
 		var out bytes.Buffer
-		if err := (System{Files: f, Runner: r, Tables: tables, Network: network,
+		if err := (System{OS: files.Linux, Files: f, Runner: r, Tables: tables, Network: network,
 			Out: &out, DryRun: dryRun}).Uninstall(); err != nil {
 			t.Fatal(err)
 		}
@@ -186,8 +188,8 @@ func TestUninstallDryRun(t *testing.T) {
 		r := newFakeRunner()
 		tables, network := withNAT(), home()
 		var out bytes.Buffer
-		if err := (System{Files: f, Runner: r, Tables: tables, Network: network, Out: &out,
-			DryRun: true}).Uninstall(); err != nil {
+		if err := (System{OS: files.Linux, Files: f, Runner: r, Tables: tables,
+			Network: network, Out: &out, DryRun: true}).Uninstall(); err != nil {
 			t.Fatal(err)
 		}
 		if len(f.removes) > 0 || len(r.ran()) > 0 || len(tables.removed) > 0 ||
@@ -260,7 +262,7 @@ func TestUninstallErrors(t *testing.T) {
 			r := newFakeRunner()
 			tables, network := withNAT(), home()
 			test.setUp(f, r, tables, network)
-			err := System{Files: f, Runner: r, Tables: tables, Network: network,
+			err := System{OS: files.Linux, Files: f, Runner: r, Tables: tables, Network: network,
 				Out: &bytes.Buffer{}}.Uninstall()
 			if err == nil || err.Error() != test.want {
 				t.Errorf("Uninstall: %v, want %s", err, test.want)
@@ -273,8 +275,8 @@ func TestUninstallErrors(t *testing.T) {
 func TestUninstallOutputFails(t *testing.T) {
 	f, _ := installed(t)
 	network := home()
-	err := System{Files: f, Runner: newFakeRunner(), Tables: withNAT(), Network: network,
-		Out: failingWriter{}}.Uninstall()
+	err := System{OS: files.Linux, Files: f, Runner: newFakeRunner(), Tables: withNAT(),
+		Network: network, Out: failingWriter{}}.Uninstall()
 	if err == nil || err.Error() != "the pipe is closed" {
 		t.Errorf("Uninstall: %v, want the write's error", err)
 	}

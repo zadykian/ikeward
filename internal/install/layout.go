@@ -1,0 +1,50 @@
+package install
+
+import (
+	"io/fs"
+
+	"github.com/zadykian/ikeward/internal/files"
+	"github.com/zadykian/ikeward/internal/routing"
+)
+
+const (
+	// MacOSRecord is Record's place on macOS, under files.MacOSRecords.
+	MacOSRecord = files.MacOSRecords + "/installed"
+	// MacOSJournal is Journal's place on macOS. The watchdog and updown's ranges, and v0.2.0's
+	// Pending, are Linux's: macOS has no other record.
+	MacOSJournal = files.MacOSRecords + "/pending-steps"
+)
+
+// dir is a directory that install makes before it writes, with the mode that it keeps, and that
+// uninstall removes. Write would give it the mode of the first file it holds.
+type dir struct {
+	path string
+	mode fs.FileMode
+}
+
+// layout is where a system keeps install's records, and the directories ikeward owns.
+type layout struct {
+	// record and journal are Record and Journal, and pending is Pending: empty where the system
+	// has none.
+	record, journal, pending string
+	// records are the records that uninstall removes, but for record.
+	records []string
+	// dirs are the directories of ikeward's own, which uninstall removes with what they hold.
+	dirs []dir
+}
+
+// layouts are the systems' layouts. Linux's directories are the system's, which uninstall leaves.
+var layouts = map[files.OS]layout{
+	files.Linux: {
+		record: Record, journal: Journal, pending: Pending,
+		records: []string{LastRestart, Journal, Pending, routing.Learned},
+	},
+	// The key lies under files.MacOSDir, and the records are root's alone.
+	files.MacOS: {
+		record: MacOSRecord, journal: MacOSJournal, records: []string{MacOSJournal},
+		dirs: []dir{{files.MacOSDir, 0o700}, {files.MacOSRecords, 0o700}},
+	},
+}
+
+// layout is the layout of s's system, empty where there is no such system.
+func (s System) layout() layout { return layouts[s.OS] }

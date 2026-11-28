@@ -148,6 +148,14 @@ func (m memFiles) Remove(path string) error {
 	return nil
 }
 
+// Dir and Mkdir model no directory: these files are those of a Linux server, whose directories are
+// the system's. RemoveDir has none to remove.
+func (m memFiles) Dir(string) (fs.FileMode, error) { return 0, fs.ErrNotExist }
+
+func (m memFiles) Mkdir(string, fs.FileMode) error { return nil }
+
+func (m memFiles) RemoveDir(string) error { return nil }
+
 // fakeKernel is a kernel with ikeward's rules, and table 220's route and floor, unless rules or
 // routes say otherwise. It has the link ikeward0 alone, with the VPN's address and its own. It
 // records each change, which it makes, and fails each with err.

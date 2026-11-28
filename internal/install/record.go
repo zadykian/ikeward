@@ -10,13 +10,14 @@ import (
 	"strings"
 )
 
-// record reads Record, the files install wrote, each a clean, absolute path on a line of its own.
+// record reads the record: the files install wrote, each a clean, absolute path on a line of its
+// own.
 func (s System) record() ([]string, error) {
-	paths, exists, err := s.list(Record, "a clean, absolute path", func(line string) bool {
+	paths, exists, err := s.list(s.layout().record, "a clean, absolute path", func(line string) bool {
 		return path.IsAbs(line) && path.Clean(line) == line
 	})
 	if err == nil && !exists {
-		err = fmt.Errorf("cannot read %s: %w", Record, fs.ErrNotExist)
+		err = fmt.Errorf("cannot read %s: %w", s.layout().record, fs.ErrNotExist)
 	}
 	return paths, err
 }
@@ -44,7 +45,7 @@ func (s System) list(name, what string, valid func(string) bool) ([]string, bool
 	return lines, true, nil
 }
 
-// writeRecord writes Record as listing paths, where it lists old.
+// writeRecord writes the record as listing paths, where it lists old.
 func (s System) writeRecord(old, paths []string) error {
 	if slices.Equal(old, paths) {
 		return nil
@@ -54,8 +55,9 @@ func (s System) writeRecord(old, paths []string) error {
 	for _, p := range paths {
 		data.WriteString(p + "\n")
 	}
-	if err := s.Files.Write(Record, data.Bytes(), 0o644); err != nil {
-		return fmt.Errorf("cannot write %s: %w", Record, err)
+	name := s.layout().record
+	if err := s.Files.Write(name, data.Bytes(), 0o644); err != nil {
+		return fmt.Errorf("cannot write %s: %w", name, err)
 	}
 	return nil
 }

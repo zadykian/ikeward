@@ -25,15 +25,20 @@ type file struct {
 // fakeFiles is a root directory in memory, which fails where told to.
 type fakeFiles struct {
 	files map[string]file
-	// writes lists the paths written, in order, and removes those removed.
-	writes, removes []string
-	// failRead, failWrite and failRemove fail the operation on a path.
-	failRead, failWrite, failRemove map[string]error
+	// dirs are the directories, by path, with their modes.
+	dirs map[string]fs.FileMode
+	// writes lists the paths written, in order, and removes those removed. made lists the
+	// directories made or set, and unmade those removed; ops lists each write, mkdir and rmdir in
+	// order.
+	writes, removes, made, unmade, ops []string
+	// failRead, failWrite, failRemove and failMkdir fail the operation on a path.
+	failRead, failWrite, failRemove, failMkdir map[string]error
 }
 
 func newFakeFiles() *fakeFiles {
-	return &fakeFiles{files: map[string]file{}, failRead: map[string]error{},
-		failWrite: map[string]error{}, failRemove: map[string]error{}}
+	return &fakeFiles{files: map[string]file{}, dirs: map[string]fs.FileMode{},
+		failRead: map[string]error{}, failWrite: map[string]error{},
+		failRemove: map[string]error{}, failMkdir: map[string]error{}}
 }
 
 func (f *fakeFiles) Read(path string) ([]byte, fs.FileMode, error) {
@@ -52,19 +57,8 @@ func (f *fakeFiles) Write(path string, data []byte, mode fs.FileMode) error {
 		return err
 	}
 	f.writes = append(f.writes, path)
+	f.ops = append(f.ops, "write "+path)
 	f.files[path] = file{slices.Clone(data), mode}
-	return nil
-}
-
-func (f *fakeFiles) Remove(path string) error {
-	if err := f.failRemove[path]; err != nil {
-		return err
-	}
-	if _, ok := f.files[path]; !ok {
-		return fs.ErrNotExist
-	}
-	f.removes = append(f.removes, path)
-	delete(f.files, path)
 	return nil
 }
 
