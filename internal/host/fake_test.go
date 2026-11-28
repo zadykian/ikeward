@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"io"
 	"net"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -78,7 +79,14 @@ func packet(kind byte, name string, body []byte) []byte {
 func fakeCharon(t *testing.T, events []*vici.Message,
 	response *vici.Message) (string, <-chan []byte) {
 	t.Helper()
-	socket := filepath.Join(t.TempDir(), "charon.vici")
+	// macOS caps a socket's path at 104 bytes, which a directory of t.TempDir passes under its
+	// long TMPDIR. One under /tmp keeps the path short.
+	dir, err := os.MkdirTemp("/tmp", "vici") //nolint:usetesting // its path fits a socket on macOS
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) }) //nolint:errcheck // the test is over
+	socket := filepath.Join(dir, "charon.vici")
 	listener, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)
