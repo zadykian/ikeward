@@ -111,7 +111,8 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
   real profile. `fixture_test.go` makes the test CA and the profile's files.
 - `tests/installer`: `install_test.go`, installs and updates; `refuses_test.go`, what `install.sh`
   refuses; `version_test.go`, `IKEWARD_VERSION`; `readme_test.go`, the README's install commands.
-  `curl_test.go` holds the fake curl and its test, `installer_test.go` the other fakes, and
+  `curl_test.go` holds the fake curl and its test, `releases_test.go` the releases it serves,
+  `installer_test.go` the other fakes, and
   `helpers_test.go` the checks the files share.
 - `tests/tools`: a file per script of `tools/` but `run`, as `valecheck_test.go`, and
   `TestGitleaks`, which runs `make gitleaks`, in `profilecheck_test.go`. `makefile_test.go` covers
