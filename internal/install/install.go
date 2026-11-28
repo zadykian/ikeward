@@ -137,11 +137,11 @@ func (p *printer) printf(format string, args ...any) {
 // due, which take them up. It returns whether it changed the system, or in a dry run would.
 func (s System) Install(ctx context.Context, p *profile.Profile, settings files.Settings) (
 	bool, error) {
-	generated, err := files.Generate(p, settings)
+	generated, err := files.Generate(files.Linux, p, settings)
 	if err != nil {
 		return false, err
 	}
-	credentials, err := files.Credentials(p)
+	credentials, err := files.Credentials(files.Linux, p)
 	if err != nil {
 		return false, err
 	}

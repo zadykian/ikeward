@@ -60,6 +60,15 @@ const (
 	StrongSwan = "strongswan.service"
 )
 
+// OS is a system whose files Generate and Credentials return. Its zero value is none.
+type OS int
+
+// The systems, each with a set of files of its own.
+const (
+	// Linux is a server's: the packaged strongSwan with ikeward's drop-in, and systemd's units.
+	Linux OS = iota + 1
+)
+
 // File is a file that install writes.
 type File struct {
 	// Path is where the file goes, an absolute path.
@@ -82,10 +91,14 @@ type fields struct {
 // header starts each file, which install writes again where it differs.
 const header = "# Written by ikeward install, which rewrites it: change ikeward, not this file."
 
-// Generate returns the files for the profile p and the settings s, in a fixed order. The
-// connection comes first, then the strongSwan drop-in, networkd's files, the watchdog's units, the
-// routing's and SettingsFile. Settings that Check refuses fail it.
-func Generate(p *profile.Profile, s Settings) ([]File, error) {
+// Generate returns the files of the system sys for the profile p and the settings s, in a fixed
+// order. On Linux, the connection comes first, then the strongSwan drop-in, networkd's files, the
+// watchdog's units, the routing's and SettingsFile. Settings that Check refuses fail it.
+func Generate(sys OS, p *profile.Profile, s Settings) ([]File, error) {
+	set, err := sys.set()
+	if err != nil {
+		return nil, fmt.Errorf("cannot generate the files: %w", err)
+	}
 	if p == nil {
 		return nil, errors.New("cannot generate the files: no profile")
 	}
@@ -99,8 +112,8 @@ func Generate(p *profile.Profile, s Settings) ([]File, error) {
 		IKEProposals: p.IKEProposals, ESPProposals: p.ESPProposals,
 		Table: Table, Port: p.Port, InterfaceID: InterfaceID, Settings: s,
 	}
-	files := make([]File, 0, len(templates))
-	for _, t := range templates {
+	files := make([]File, 0, len(set))
+	for _, t := range set {
 		var out bytes.Buffer
 		if err := t.Execute(&out, in); err != nil {
 			return nil, fmt.Errorf("cannot generate %s: %w", t.Name(), err)
@@ -110,26 +123,40 @@ func Generate(p *profile.Profile, s Settings) ([]File, error) {
 	return files, nil
 }
 
-// templates are the files, each named by its path, in the order Generate returns them.
-var templates = func() []*template.Template {
+// set returns the files of sys, each named by its path, in the order Generate returns them.
+func (sys OS) set() ([]*template.Template, error) {
+	if sys == Linux {
+		return templates, nil
+	}
+	return nil, fmt.Errorf("no system %d", int(sys))
+}
+
+// templates are Linux's files.
+var templates = parse([]source{
+	{"/etc/swanctl/conf.d/" + Connection + ".conf", connectionText},
+	{"/etc/strongswan.d/zz-ikeward.conf", dropInText},
+	{"/etc/systemd/network/25-" + Link + ".netdev", netdevText},
+	{"/etc/systemd/network/25-" + Link + ".network", networkText},
+	{"/etc/systemd/networkd.conf.d/10-keep-vpn-routing.conf", keepRoutingText},
+	{"/etc/systemd/system/" + Watchdog + ".service", serviceText},
+	{"/etc/systemd/system/" + Watchdog + ".timer", timerText},
+	{"/etc/systemd/system/" + Routing + ".service", routingText},
+	{SettingsFile, settingsText},
+})
+
+// source is a file's path and its template's text.
+type source struct{ path, text string }
+
+// parse parses each source into a template named by its path, in order.
+func parse(sources []source) []*template.Template {
 	funcs := template.FuncMap{"value": value, "join": strings.Join}
-	var parsed []*template.Template
-	for _, f := range []struct{ path, text string }{
-		{"/etc/swanctl/conf.d/" + Connection + ".conf", connectionText},
-		{"/etc/strongswan.d/zz-ikeward.conf", dropInText},
-		{"/etc/systemd/network/25-" + Link + ".netdev", netdevText},
-		{"/etc/systemd/network/25-" + Link + ".network", networkText},
-		{"/etc/systemd/networkd.conf.d/10-keep-vpn-routing.conf", keepRoutingText},
-		{"/etc/systemd/system/" + Watchdog + ".service", serviceText},
-		{"/etc/systemd/system/" + Watchdog + ".timer", timerText},
-		{"/etc/systemd/system/" + Routing + ".service", routingText},
-		{SettingsFile, settingsText},
-	} {
+	parsed := make([]*template.Template, 0, len(sources))
+	for _, f := range sources {
 		t := template.New(f.path).Funcs(funcs).Option("missingkey=error")
 		parsed = append(parsed, template.Must(t.Parse(f.text)))
 	}
 	return parsed
-}()
+}
 
 // word is a value that strongSwan's parser reads as one word, unquoted.
 var word = regexp.MustCompile(`^[A-Za-z0-9._:@/,=-]+$`)

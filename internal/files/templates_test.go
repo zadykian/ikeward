@@ -24,7 +24,7 @@ func TestGenerateRetries(t *testing.T) {
 		templates[1].Name(): {"charon.retry_initiate_interval": "30s"},
 	}
 	for name, p := range profiles {
-		files, err := Generate(p, testSettings)
+		files, err := Generate(Linux, p, testSettings)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -50,7 +50,7 @@ func TestGenerateLinkULA(t *testing.T) {
 	}
 	network := "/etc/systemd/network/25-" + Link + ".network"
 	for name, p := range profiles {
-		files, err := Generate(p, testSettings)
+		files, err := Generate(Linux, p, testSettings)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -77,7 +77,7 @@ func TestGenerateInterface(t *testing.T) {
 	netdev := "/etc/systemd/network/25-" + Link + ".netdev"
 	child := "connections." + Connection + ".children." + Connection + "."
 	for name, p := range profiles {
-		files, err := Generate(p, testSettings)
+		files, err := Generate(Linux, p, testSettings)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -161,7 +161,7 @@ func settings(t *testing.T, f File) map[string]string {
 func TestGenerateNoRule(t *testing.T) {
 	child := "connections." + Connection + ".children." + Connection + "."
 	for name, p := range profiles {
-		files, err := Generate(p, testSettings)
+		files, err := Generate(Linux, p, testSettings)
 		if err != nil {
 			t.Fatal(err)
 		}

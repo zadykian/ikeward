@@ -20,7 +20,7 @@ func TestCredentials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := Credentials(p)
+	files, err := Credentials(Linux, p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestCredentials(t *testing.T) {
 		}
 	}
 	// The connection names the same certificate.
-	generated, err := Generate(p, testSettings)
+	generated, err := Generate(Linux, p, testSettings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,9 +102,14 @@ func TestCredentialsErrors(t *testing.T) {
 			CA: p.CA}, "cannot write the key of client.p12: x509: unknown key type while marshaling " +
 			"PKCS#8: files.opaqueKey"},
 	} {
-		files, err := Credentials(test.p)
+		files, err := Credentials(Linux, test.p)
 		if err == nil || files != nil || err.Error() != test.want {
 			t.Errorf("%s: %d files, %v; want %s", test.name, len(files), err, test.want)
 		}
+	}
+	files, err := Credentials(0, p)
+	if want := "cannot write the credentials: no system 0"; err == nil || files != nil ||
+		err.Error() != want {
+		t.Errorf("no system: %d files, %v; want %s", len(files), err, want)
 	}
 }

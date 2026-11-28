@@ -20,7 +20,7 @@ func TestSettingsFile(t *testing.T) {
 	none := testSettings
 	none.Floors = nil
 	for _, s := range []Settings{testSettings, two, none} {
-		files, err := Generate(profiles["issued"], s)
+		files, err := Generate(Linux, profiles["issued"], s)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -83,7 +83,7 @@ func TestSettingsCheck(t *testing.T) {
 			t.Errorf("%+v: Check() = %v; want %q alone", s, err, test.want)
 			continue
 		}
-		if files, err := Generate(profiles["issued"], s); err == nil || files != nil ||
+		if files, err := Generate(Linux, profiles["issued"], s); err == nil || files != nil ||
 			!strings.HasPrefix(err.Error(), "cannot generate the files: ") {
 			t.Errorf("%+v: Generate = %d files, %v; want Check's error", s, len(files), err)
 		}

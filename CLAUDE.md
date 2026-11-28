@@ -29,9 +29,9 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
   remote network's ranges. The drop-in sets `routing_table = 0`: charon makes no rule. The unit runs
   `ikeward routing` before `network-pre.target` and strongSwan, after `nftables.service`, with no
   default dependencies. `SettingsFile`, `/var/lib/ikeward/settings`, holds `Settings`: the remote
-  network's resolver, domains, probe and floors, from `install`'s flags. The files in `testdata/`
-  are those of two profiles. `Credentials` gives the certificate, the CA and the key, `0600`, in
-  PEM.
+  network's resolver, domains, probe and floors, from `install`'s flags. `Credentials` gives the
+  certificate, the CA and the key, `0600`, in PEM. `Generate` and `Credentials` take the system,
+  `Linux`, and `testdata/linux` holds Linux's files for two profiles.
 - `internal/routing`: `routing`, which `ikeward-routing.service` runs as the server boots. Through
   netlink, it adds `Rules` where missing, `32000: lookup main suppress_prefixlength 0` and
   `32001: lookup 220 suppress_prefixlength 0`, then removes any other rule of table 220, as

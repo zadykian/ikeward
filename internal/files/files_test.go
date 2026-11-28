@@ -3,6 +3,7 @@ package files
 import (
 	"bytes"
 	"flag"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -15,28 +16,31 @@ import (
 
 var update = flag.Bool("update", false, "rewrite testdata from what Generate returns")
 
-// Generate's files for each profile, byte for byte as testdata has them, which -update rewrites.
+// Generate's files for each system and profile, byte for byte as testdata/SYSTEM/PROFILE has them,
+// which -update rewrites.
 func TestGenerate(t *testing.T) {
-	for name, p := range profiles {
-		t.Run(name, func(t *testing.T) {
-			files, err := Generate(p, testSettings)
-			if err != nil {
-				t.Fatal(err)
-			}
-			root := filepath.Join("testdata", name)
-			if *update {
-				writeGolden(t, root, files)
-			}
-			var paths []string
-			for _, f := range files {
-				paths = append(paths, f.Path)
-				checkFile(t, root, f)
-			}
-			slices.Sort(paths)
-			if golden := goldenPaths(t, root); !slices.Equal(golden, paths) {
-				t.Errorf("testdata holds %q, and Generate returns %q", golden, paths)
-			}
-		})
+	for sys, dir := range systems {
+		for name, p := range profiles {
+			t.Run(dir+"/"+name, func(t *testing.T) {
+				files, err := Generate(sys, p, testSettings)
+				if err != nil {
+					t.Fatal(err)
+				}
+				root := filepath.Join("testdata", dir, name)
+				if *update {
+					writeGolden(t, root, files)
+				}
+				var paths []string
+				for _, f := range files {
+					paths = append(paths, f.Path)
+					checkFile(t, root, f)
+				}
+				slices.Sort(paths)
+				if golden := goldenPaths(t, root); !slices.Equal(golden, paths) {
+					t.Errorf("testdata holds %q, and Generate returns %q", golden, paths)
+				}
+			})
+		}
 	}
 }
 
@@ -97,11 +101,11 @@ func goldenPaths(t *testing.T, root string) []string {
 
 // Only the connection reads the profile: every other file is the same for any profile.
 func TestOnlyTheConnectionDiffers(t *testing.T) {
-	issued, err := Generate(profiles["issued"], testSettings)
+	issued, err := Generate(Linux, profiles["issued"], testSettings)
 	if err != nil {
 		t.Fatal(err)
 	}
-	options, err := Generate(profiles["options"], testSettings)
+	options, err := Generate(Linux, profiles["options"], testSettings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,12 +119,23 @@ func TestOnlyTheConnectionDiffers(t *testing.T) {
 
 // A profile that is not there is an error, not a panic.
 func TestGenerateNil(t *testing.T) {
-	files, err := Generate(nil, testSettings)
+	files, err := Generate(Linux, nil, testSettings)
 	if err == nil || files != nil {
-		t.Fatalf("Generate(nil, testSettings) = %d files, %v; want an error", len(files), err)
+		t.Fatalf("Generate(Linux, nil, testSettings) = %d files, %v; want an error", len(files), err)
 	}
 	if want := "cannot generate the files: no profile"; err.Error() != want {
 		t.Errorf("the error is %q, want %q", err, want)
+	}
+}
+
+// A system that is none of the constants is an error, before the profile is read.
+func TestGenerateNoSystem(t *testing.T) {
+	for _, sys := range []OS{0, -1, 9} {
+		files, err := Generate(sys, profiles["issued"], testSettings)
+		if want := fmt.Sprintf("cannot generate the files: no system %d", int(sys)); err == nil ||
+			files != nil || err.Error() != want {
+			t.Errorf("Generate(%d) = %d files, %v; want %s", int(sys), len(files), err, want)
+		}
 	}
 }
 
@@ -131,7 +146,7 @@ func TestGenerateUnknownField(t *testing.T) {
 	t.Cleanup(func() { templates = saved })
 	for _, text := range []string{"{{.Key}}", "{{.Profile}}", "{{.Certificate}}", "{{.CA}}"} {
 		templates = []*template.Template{template.Must(template.New("/etc/x").Parse(text))}
-		files, err := Generate(profiles["issued"], testSettings)
+		files, err := Generate(Linux, profiles["issued"], testSettings)
 		if err == nil || files != nil {
 			t.Errorf("%s: Generate = %d files, %v; want an error", text, len(files), err)
 			continue

@@ -35,11 +35,11 @@ var settings = files.Settings{
 // want is what install writes for p, in its order.
 func want(t *testing.T, p *profile.Profile) []files.File {
 	t.Helper()
-	generated, err := files.Generate(p, settings)
+	generated, err := files.Generate(files.Linux, p, settings)
 	if err != nil {
 		t.Fatal(err)
 	}
-	credentials, err := files.Credentials(p)
+	credentials, err := files.Credentials(files.Linux, p)
 	if err != nil {
 		t.Fatal(err)
 	}
