@@ -14,8 +14,10 @@
 # /usr/local/sbin/ikeward, where its units and strongSwan run it, replacing any ikeward there: run
 # again, it updates ikeward. It finds which release is the latest once, before either download, so
 # that both come from one release. IKEWARD_INSTALL_DIR and IKEWARD_REPO stand in for
-# /usr/local/sbin and zadykian/ikeward, for the tests. It runs in any POSIX sh, on Linux on x86_64
-# or aarch64 or on macOS on arm64, and needs curl and sha256sum or, on macOS, shasum.
+# /usr/local/sbin and zadykian/ikeward, for the tests. So does IKEWARD_RELEASES_URL for GitHub's
+# releases, served alike, over HTTP too where it starts with http://, as CI's release job serves a
+# build, and IKEWARD_PATH for the system's directories. It runs in any POSIX sh, on Linux on x86_64
+# or aarch64 or on macOS on arm64. It needs curl, and sha256sum or, as on macOS, shasum.
 #
 # Everything is in functions that the last line calls, so that a download cut short runs nothing.
 
@@ -65,6 +67,9 @@ is_version() {
 # latest finds it, and where to name it in messages.
 release() {
     repo=${IKEWARD_REPO:-zadykian/ikeward}
+    releases=${IKEWARD_RELEASES_URL:-https://github.com/$repo/releases}
+    protocols='=https'
+    case ${IKEWARD_RELEASES_URL:-} in http://*) protocols='=http,https' ;; esac
     version=${IKEWARD_VERSION:-}
     tag=
     if [ -n "$version" ]; then
@@ -75,13 +80,14 @@ release() {
         v0.0.*) die "ikeward $version was never released: 0.1.0 is the first" ;;
         esac
     fi
-    where="the ${tag:-latest} release of $repo"
+    where="the ${tag:-latest} release of ${IKEWARD_RELEASES_URL:-$repo}"
 }
 
-# fetch runs curl over HTTPS alone, TLS 1.2 or later, with the options $@. A reply with an HTTP
-# error fails it, rather than its page taking the place of a file.
+# fetch runs curl over HTTPS alone, TLS 1.2 or later, with the options $@, or over HTTP too from an
+# IKEWARD_RELEASES_URL that starts with http://. A reply with an HTTP error fails it, rather than its page taking the place
+# of a file.
 fetch() {
-    curl -fsS --proto '=https' --tlsv1.2 "$@"
+    curl -fsS --proto "$protocols" --tlsv1.2 "$@"
 }
 
 # latest sets tag, where none is set, to the latest release's: GitHub redirects releases/latest to
@@ -89,7 +95,7 @@ fetch() {
 # into the downloads' addresses, so anything but vX.Y.Z is refused.
 latest() {
     [ -z "$tag" ] || return 0
-    page=$(fetch -o /dev/null -w '%{redirect_url}' "https://github.com/$repo/releases/latest") ||
+    page=$(fetch -o /dev/null -w '%{redirect_url}' "$releases/latest") ||
         die "cannot find $where"
     found=${page##*/releases/tag/v}
     if [ "$found" = "$page" ] || ! is_version "$found"; then
@@ -102,7 +108,7 @@ latest() {
 # download writes the file $1 of the release tag to the file $2, or to stdout for -, following
 # GitHub's redirect to where it keeps the file.
 download() {
-    fetch -L -o "$2" "https://github.com/$repo/releases/download/$tag/$1"
+    fetch -L -o "$2" "$releases/download/$tag/$1"
 }
 
 # sha256 prints the SHA-256 checksum of the file $1, by sha256sum, or by shasum where the PATH

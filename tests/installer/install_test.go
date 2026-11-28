@@ -145,6 +145,53 @@ func TestInstallDefaultDir(t *testing.T) {
 	}
 }
 
+// IKEWARD_RELEASES_URL stands in for GitHub's releases, over HTTP too, as CI's release job serves a
+// build on localhost. The installer finds the latest release there, or takes IKEWARD_VERSION's.
+func TestInstallReleasesURL(t *testing.T) {
+	t.Parallel()
+	const served = "http://127.0.0.1:8000/releases"
+	for version, asked := range map[string][]string{
+		"":      {served + "/latest > /dev/null"},
+		"0.1.0": nil,
+	} {
+		t.Run("version "+version, func(t *testing.T) {
+			t.Parallel()
+			in := newInstaller(t)
+			in.publish(t, "latest", "0.1.0")
+			got := in.run(t, "sh", installScript(t), map[string]string{
+				"IKEWARD_RELEASES_URL": served, "FAKE_SERVED": served,
+				"IKEWARD_VERSION": version,
+			})
+			want := result{stdout: "installed ikeward version 0.1.0 as " + in.dir + "/ikeward\n"}
+			if got != want {
+				t.Fatalf("got %+v, want %+v", got, want)
+			}
+			asked = append(asked, served+"/download/v0.1.0/ikeward.sha256 > -",
+				served+"/download/v0.1.0/ikeward-linux-amd64 > "+in.dir+"/.ikeward.XXXXXX")
+			if got := in.asked(t); !slices.Equal(got, asked) {
+				t.Errorf("curl was asked for\n%s\nwant\n%s", strings.Join(got, "\n"),
+					strings.Join(asked, "\n"))
+			}
+		})
+	}
+}
+
+// An https:// IKEWARD_RELEASES_URL is fetched over HTTPS alone, as GitHub's are. Only an http://
+// one takes HTTP, so that a mirror's redirect to HTTP is never followed.
+func TestInstallReleasesHTTPS(t *testing.T) {
+	t.Parallel()
+	const served = "https://mirror.example.test/releases"
+	in := newInstaller(t)
+	in.publish(t, "latest", "0.1.0")
+	got := in.run(t, "sh", installScript(t), map[string]string{
+		"IKEWARD_RELEASES_URL": served, "FAKE_SERVED": served, "IKEWARD_VERSION": "0.1.0",
+	})
+	want := result{stdout: "installed ikeward version 0.1.0 as " + in.dir + "/ikeward\n"}
+	if got != want {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}
+
 // The installer runs the system's tools alone, whatever PATH it gets. Under sudo on a Mac, PATH
 // puts Homebrew's files first, which a user may write and root would run. With no IKEWARD_PATH,
 // a uname on the PATH never runs.

@@ -10,7 +10,9 @@ import (
 
 // fakeCurl stands in for curl and GitHub. The release TAG's file NAME is RELEASES/TAG/NAME, and
 // RELEASES/latest names the latest release's tag. Only zadykian/ikeward's releases are found, over
-// HTTPS alone. It logs each address and where its reply goes. It writes nothing outside FAKE_ROOT,
+// HTTPS alone, or those at FAKE_SERVED, as IKEWARD_RELEASES_URL names them, over HTTP too where it
+// starts with http://. It logs
+// each address and where its reply goes. It writes nothing outside FAKE_ROOT,
 // into its tools, which link to the host's, or through a link, whatever the installer asks.
 const fakeCurl = `#!/bin/sh
 refuse() { echo "fake curl: $*" >&2; exit 2; }
@@ -36,7 +38,10 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$remote" ] && out=${url##*/}
 printf '%s > %s\n' "$url" "$out" >>"$FAKE_CURL_LOG"
-[ "$proto" = =https ] && [ -n "$tls" ] || refuse "not HTTPS alone, TLS 1.2"
+releases=${FAKE_SERVED:-https://github.com/zadykian/ikeward/releases}
+protos='=https' over='HTTPS alone'
+case ${FAKE_SERVED:-} in http://*) protos='=http,https' over='HTTP or HTTPS' ;; esac
+[ "$proto" = "$protos" ] && [ -n "$tls" ] || refuse "not $over, TLS 1.2"
 path=$out
 case $path in - | /*) ;; *) path=$(pwd)/$path ;; esac
 case $path in
@@ -55,7 +60,6 @@ reply() {
     fi
     if [ "$out" = - ]; then cat "$1"; else cat "$1" >"$out"; fi
 }
-releases=https://github.com/zadykian/ikeward/releases
 latest=$(cat "$FAKE_RELEASES/latest" 2>/dev/null)
 case $url in
 "$releases"/latest)
@@ -73,7 +77,8 @@ esac
 `
 
 // The fake curl writes nothing outside the test's directory, into its tools or through a link,
-// whatever the installer asks. It serves nothing but over HTTPS alone, TLS 1.2 or later.
+// whatever the installer asks. It serves over HTTPS alone, TLS 1.2 or later, and over HTTP too
+// only where FAKE_SERVED starts with http://.
 func TestFakeCurl(t *testing.T) {
 	t.Parallel()
 	in := newInstaller(t)
