@@ -82,7 +82,7 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
   their limit and errors; `unmendable_test.go`, the failures a restart doesn't mend;
   `routing_test.go`, the routing's repairs. `internal/routing`: `routing_test.go`;
   `learned_test.go`, the record of learned ranges and their floors; `refusal_test.go`, the ranges
-  refused; `settings_test.go`, `ReadSettings`.
+  refused, a range's halves and the floors macOS refuses; `settings_test.go`, `ReadSettings`.
 - `internal/host`, `internal/files`, `tools/sizecheck`, `tools/denycheck` and `tools/valemirror`:
   `NAME_test.go` beside `NAME.go`, and `run_test.go` for a tool's `run`, in `main.go`.
   `tools/valemirror/gate_test.go` runs `tools/valecheck` and Vale on a Markdown file and a Go
