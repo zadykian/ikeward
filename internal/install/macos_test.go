@@ -84,3 +84,26 @@ func TestMacOSNeedsStrongSwan(t *testing.T) {
 		t.Errorf("install returns %v, want %q", err, want)
 	}
 }
+
+// macOS's uninstall runs no command, and reaches no table or network, which macOS's install has
+// none of. It removes the files, the records and the directories.
+func TestMacOSUninstall(t *testing.T) {
+	f, r := brewed(), newFakeRunner()
+	var out bytes.Buffer
+	s := System{OS: files.MacOS, Files: f, Runner: r, Out: &out}
+	if _, err := s.Install(t.Context(), newProfile(t, "client"), settings); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Uninstall(); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.commands) > 0 {
+		t.Errorf("uninstall ran %q", r.commands)
+	}
+	checkLines(t, "the files", f.paths(), []string{files.MacOSCharon})
+	for _, dir := range []string{files.MacOSDir, files.MacOSRecords} {
+		if _, err := f.Dir(dir); err == nil {
+			t.Errorf("uninstall left %s:\n%s", dir, out.String())
+		}
+	}
+}

@@ -37,6 +37,9 @@ type layout struct {
 	steps    []step
 	// strongSwan is the program of strongSwan's that install needs and cannot install, or empty.
 	strongSwan string
+	// systemd is whether systemd runs strongSwan and networkd makes the link, whose units,
+	// routing and link uninstall removes.
+	systemd bool
 }
 
 // layouts are the systems' layouts. Linux's directories are the system's, which uninstall leaves.
@@ -44,7 +47,7 @@ var layouts = map[files.OS]layout{
 	files.Linux: {
 		record: Record, journal: Journal, pending: Pending,
 		records:  []string{LastRestart, Journal, Pending, routing.Learned},
-		packages: Packages, steps: linuxSteps,
+		packages: Packages, steps: linuxSteps, systemd: true,
 	},
 	// The key lies under files.MacOSDir, and the records are root's alone. install takes no
 	// step there: ikeward on starts charon.
