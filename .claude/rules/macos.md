@@ -6,6 +6,7 @@ paths:
   - "**/*_linux_test.go"
   - "internal/files/macos*.go"
   - "internal/files/testdata/macos/**"
+  - "internal/host/dirs.go"
   - "Makefile"
   - ".github/workflows/ci.yml"
 ---
