@@ -51,6 +51,12 @@ die() {
     exit 2
 }
 
+# pause waits for a person, who has done what $1 says.
+pause() {
+    printf '\n>> %s\n   Press Enter when it is done. ' "$1" >&2
+    read -r _ <&3
+}
+
 # ask succeeds where a person answers y to $1.
 ask() {
     printf '\n>> %s [y/n] ' "$1" >&2
@@ -201,6 +207,9 @@ main() {
     fi
     picked 3 && trial_routes
     picked 4 && trial_names
+    picked 5 && trial_launchd
+    picked 6 && trial_network
+    picked 7 && trial_files
     vpn_off || fail "off" "ikeward off failed after the trials"
     say "$FAILED trial(s) failed"
     [ "$FAILED" = 0 ]

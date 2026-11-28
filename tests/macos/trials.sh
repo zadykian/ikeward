@@ -4,11 +4,16 @@
 : "${SOCKET:=/var/run/ikeward.vici}"
 DNS=$(setting dns)
 DOMAINS=$(setting domain)
+FLOORS=$(setting floor)
 PROBE=$(setting probe)
 [ -n "$PROBE" ] || PROBE=$(echo "$DOMAINS" | head -n 1)
 
 sa_installed() {
     "$SWANCTL" --list-sas 2>/dev/null | grep -q INSTALLED
+}
+
+status_passes() {
+    [ "$(status_code)" = 0 ]
 }
 
 # load_all has swanctl load the connection, which works once charon answers: a socket file does
@@ -180,5 +185,108 @@ trial_names() {
         note <"$WORK/names"
     else
         pass "4 names off: $PROBE resolves no more"
+    fi
+}
+
+# trial_launchd tries launchd's start of root's plist, the firewall's block-all and VICI.
+trial_launchd() {
+    vpn_off
+    pause "Watch the screen: ikeward on runs next, and macOS may show a prompt."
+    vpn_on || fail "5 launchd" "ikeward on failed"
+    if ask "Did macOS show a prompt, as for a background item, an incoming connection or a network?"; then
+        fail "5 launchd" "a prompt showed"
+    else
+        pass "5 launchd: no prompt showed"
+    fi
+    launchctl print "system/$LABEL" 2>&1 | head -n 12 | note
+    if launchctl print "system/$LABEL" >/dev/null 2>&1 && [ -S "$SOCKET" ] &&
+        "$SWANCTL" --stats >/dev/null 2>&1; then
+        pass "5 launchd: root's plist is loaded, and VICI answers at $SOCKET"
+    else
+        fail "5 launchd" "no job $LABEL, or VICI is silent at $SOCKET"
+    fi
+    pause "System Settings, Network, Firewall, Options: turn on Block all incoming connections."
+    /usr/libexec/ApplicationFirewall/socketfilterfw --getblockall 2>&1 | note
+    vpn_off
+    if ask "Does the line above say that all incoming connections are blocked?" && vpn_on &&
+        status_passes; then
+        pass "5 firewall: on and its status pass with block-all on"
+    else
+        fail "5 firewall" "block-all is not on, or on failed with it"
+    fi
+    pause "Turn Block all incoming connections off again, if it was off before."
+}
+
+# nothing_left prints what a VPN that is off leaves, and succeeds where it is nothing.
+nothing_left() {
+    left=
+    launchctl print "system/$LABEL" >/dev/null 2>&1 && left="$left the job $LABEL;"
+    pgrep -x charon >/dev/null && left="$left a charon process;"
+    for path in "$SOCKET" /var/run/ikeward.stopping /var/db/ikeward/on; do
+        [ ! -e "$path" ] || left="$left $path;"
+    done
+    for domain in $DOMAINS; do
+        [ ! -e "/etc/resolver/$domain" ] || left="$left /etc/resolver/$domain;"
+    done
+    for floor in $FLOORS; do
+        ! route -n get -inet -net "$floor" 2>&1 | grep -q REJECT || left="$left the floor $floor;"
+    done
+    for range in ${RANGES:-}; do
+        case $(route_link "$(address_in "$range")") in
+        utun*) left="$left a route to $range;" ;;
+        esac
+    done
+    [ "$(status_code)" = 5 ] || left="$left status that does not exit 5;"
+    [ -z "$left" ] || say "left:$left"
+    [ -z "$left" ]
+}
+
+# reconnects waits for the tunnel to pass status, after a person did what $2 says.
+reconnects() {
+    pause "$2"
+    if within 150 status_passes; then
+        pass "6 $1: charon connects again"
+    else
+        fail "6 $1" "status does not pass within 150 seconds"
+        "$IKEWARD" status 2>&1 | tail -n 12 | note
+    fi
+}
+
+# trial_network tries sleep and wake and a change of network, then off.
+trial_network() {
+    vpn_on || {
+        fail "6 network" "ikeward on failed"
+        return
+    }
+    RANGES=$(granted)
+    reconnects sleep "Sleep the Mac by pmset sleepnow, wait ten seconds, and wake it."
+    reconnects "change of network" "Join another network, a hotspot or another Wi-Fi."
+    vpn_off
+    if nothing_left; then
+        pass "6 off: no route, process or file is left"
+    else
+        fail "6 off" "it left what the line above names"
+    fi
+}
+
+# trial_files tries that charon and swanctl open no file in Homebrew's config directory.
+trial_files() {
+    vpn_off
+    fs_usage -w -f filesys charon swanctl >"$WORK/fs" 2>&1 &
+    PIDS="$PIDS $!"
+    sleep 3
+    vpn_on || fail "7 files" "ikeward on failed"
+    "$SWANCTL" --list-conns >/dev/null 2>&1
+    "$SWANCTL" --list-sas >/dev/null 2>&1
+    vpn_off
+    sleep 2
+    stop_watch
+    ours=$(grep -c '/etc/ikeward' "$WORK/fs")
+    theirs=$(grep -c '/opt/homebrew/etc' "$WORK/fs")
+    grep '/opt/homebrew/etc' "$WORK/fs" | head -n 10 | note
+    if [ "$theirs" = 0 ] && [ "$ours" -gt 0 ]; then
+        pass "7 files: $ours opens of /etc/ikeward, none under /opt/homebrew/etc"
+    else
+        fail "7 files" "$theirs opens under /opt/homebrew/etc, $ours of /etc/ikeward"
     fi
 }
