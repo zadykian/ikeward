@@ -83,6 +83,28 @@ func TestVICIErrors(t *testing.T) {
 	}
 }
 
+// Answers asks charon for its version, and says why charon does not answer.
+func TestVICIAnswers(t *testing.T) {
+	socket, requests := fakeCharon(t, nil, message(t, "daemon", "charon", "version", "6.1.0"))
+	if err := (VICI{Socket: socket}).Answers(t.Context()); err != nil {
+		t.Errorf("Answers: %v", err)
+	}
+	request := packet(cmdRequest, "version", encode(vici.NewMessage()))[4:]
+	if got := <-requests; !bytes.Equal(got, request) {
+		t.Errorf("sent %q, want %q", got, request)
+	}
+	socket, _ = fakeCharon(t, nil, message(t, "success", "no", "errmsg", "unknown command"))
+	err := VICI{Socket: socket}.Answers(t.Context())
+	if want := "version: vici: command failed: unknown command"; errorText(err) != want {
+		t.Errorf("Answers: %v, want %s", err, want)
+	}
+	missing := filepath.Join(t.TempDir(), "charon.vici")
+	err = VICI{Socket: missing}.Answers(t.Context())
+	if want := missing + ": no such file or directory"; errorText(err) != want {
+		t.Errorf("Answers: %v, want %s", err, want)
+	}
+}
+
 // events yields messages, then err, unless err is nil.
 func events(messages []*vici.Message, err error) iter.Seq2[*vici.Message, error] {
 	return func(yield func(*vici.Message, error) bool) {
