@@ -74,7 +74,7 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
   `dirs_test.go`, the directories install makes first and uninstall removes.
 - `internal/updown`: `updown_test.go`, `Run` as the tunnel goes up, the ranges it learns or
   refuses, and its errors. `down_test.go`, the tunnel going down, as strongSwan stops or another
-  SA grants the range.
+  SA grants the range. `source_test.go`, the virtual address that `Run` gives `Route`.
 - `internal/status`: `status_test.go`, a healthy run, the resolver left unasked and the error its
   check keeps; `tunnel_test.go`, the SAs and their ranges. `dns_test.go`, the DNS check;
   `nat_test.go`, the NAT check; `routing_test.go`, the route and floor checks of learned ranges;

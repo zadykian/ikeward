@@ -32,13 +32,17 @@ const (
 	Down = "down-client"
 )
 
-// Route is the kernel's routes through files.Link in files.Table, and the floors there.
+// Route is the kernel's routes through files.Link in files.Table, and the floors there. src is
+// the virtual address, which the tunnel's link holds: macOS finds its utun by it.
 type Route interface {
 	// SetRoute routes dst through files.Link in files.Table, in place of any route there to dst of
 	// metric 0.
-	SetRoute(dst netip.Prefix) error
+	SetRoute(dst netip.Prefix, src netip.Addr) error
 	// RemoveRoute removes the route to dst through files.Link from files.Table, where it exists.
-	RemoveRoute(dst netip.Prefix) error
+	RemoveRoute(dst netip.Prefix, src netip.Addr) error
+	// MoveRoute moves the route to dst from the tunnel that holds from to the one that holds to,
+	// where the virtual address changed. Where the link is fixed, it sets the route again.
+	MoveRoute(dst netip.Prefix, from, to netip.Addr) error
 	// SetFloor makes dst unreachable in files.Table at routing.FloorMetric, in place of any route
 	// there to dst of that metric.
 	SetFloor(dst netip.Prefix) error
@@ -133,6 +137,17 @@ func (s System) granted() (netip.Prefix, netip.Addr, error) {
 	return dst.Masked(), peer.Unmap(), nil
 }
 
+// source is the virtual address that the server assigned, which strongSwan names in
+// PLUTO_MY_SOURCEIP, or the zero address where strongSwan names none. Route says whether it needs
+// one.
+func (s System) source() netip.Addr {
+	src, err := netip.ParseAddr(s.Env("PLUTO_MY_SOURCEIP"))
+	if err != nil {
+		return netip.Addr{}
+	}
+	return src.Unmap()
+}
+
 // refuse passes over dst, which routing.Refusal refuses for why: no route, floor or record, and
 // no error, so that the SA stays up for the ranges updown takes. As the tunnel goes up, it records
 // peer, so that ikeward routing passes over such a range too, where one is written by hand.
@@ -151,7 +166,7 @@ func (s System) refuse(verb string, dst netip.Prefix, peer netip.Addr, why strin
 // first, as the tunnel carries nothing for dst without it. The floor and the record keep dst's
 // traffic off the default route once the tunnel goes down, until boot and after.
 func (s System) learn(dst netip.Prefix, peer netip.Addr) error {
-	if err := s.Route.SetRoute(dst); err != nil {
+	if err := s.Route.SetRoute(dst, s.source()); err != nil {
 		return fmt.Errorf("cannot route %s through %s in table %d: %w", dst, files.Link,
 			files.Table, err)
 	}
@@ -202,8 +217,8 @@ func (s System) down(ctx context.Context, dst netip.Prefix) error {
 		}
 		return err
 	}
-	if status.Grants(sas, dst) {
-		return s.keep(dst)
+	if granter, ok := status.Granter(sas, dst); ok {
+		return s.keep(dst, granter)
 	}
 	return s.remove(dst, "")
 }
@@ -230,8 +245,20 @@ func (s System) stopping() (bool, error) {
 
 // keep sets the route to dst again, for another SA that grants it, then says so. strongSwan logs
 // what updown prints in reads of 127 bytes at most, so each line fits in one.
-func (s System) keep(dst netip.Prefix) error {
-	if err := s.Route.SetRoute(dst); err != nil {
+func (s System) keep(dst netip.Prefix, to netip.Addr) error {
+	from := s.source()
+	var err error
+	switch {
+	case !to.IsValid() || to == from:
+		err = s.Route.SetRoute(dst, from)
+	case !from.IsValid():
+		err = s.Route.SetRoute(dst, to)
+	default:
+		// The other SA holds another address, and macOS gave it its own utun. This SA's utun ends
+		// with it, and takes the route along.
+		err = s.Route.MoveRoute(dst, from, to)
+	}
+	if err != nil {
 		return fmt.Errorf("cannot route %s through %s in table %d: %w", dst, files.Link,
 			files.Table, err)
 	}
@@ -241,7 +268,7 @@ func (s System) keep(dst netip.Prefix) error {
 
 // remove removes the route to dst, then says so, ended by why. dst's floor stays.
 func (s System) remove(dst netip.Prefix, why string) error {
-	if err := s.Route.RemoveRoute(dst); err != nil {
+	if err := s.Route.RemoveRoute(dst, s.source()); err != nil {
 		return fmt.Errorf("cannot remove the route to %s through %s from table %d: %w", dst,
 			files.Link, files.Table, err)
 	}
