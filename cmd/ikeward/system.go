@@ -34,8 +34,9 @@ func (s system) asRoot(command, does string) error {
 	return nil
 }
 
-// asBinary refuses an install unless ikeward runs as files.Binary, which the watchdog's service,
-// the routing's and the connection's updown run. A dry run, which out shows, only says so.
+// asBinary refuses an install unless ikeward runs as files.Binary, which the connection's updown
+// runs, and on Linux the watchdog's service and the routing's. A dry run, which out shows, only
+// says so.
 func (s system) asBinary(out io.Writer, dryRun bool) error {
 	running, same, err := s.runsAs(files.Binary)
 	if err != nil {
@@ -44,8 +45,12 @@ func (s system) asBinary(out io.Writer, dryRun bool) error {
 	if same {
 		return nil
 	}
-	refusal := fmt.Sprintf("install must run as %s, which the watchdog's service, the routing's "+
-		"and strongSwan run, not as %s", files.Binary, running)
+	runs := "the watchdog's service, the routing's and strongSwan run"
+	if s.os == files.MacOS {
+		runs = "strongSwan runs as the tunnel goes up or down"
+	}
+	refusal := fmt.Sprintf("install must run as %s, which %s, not as %s", files.Binary, runs,
+		running)
 	if !dryRun {
 		return errors.New(refusal)
 	}

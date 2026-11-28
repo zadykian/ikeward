@@ -42,8 +42,10 @@ func live() system {
 	}
 }
 
-// commands are macOS's, none so far: the binary holds the root's help and --version alone.
-func commands(system) []*cobra.Command { return nil }
+// commands are macOS's: install.
+func commands(sys system) []*cobra.Command {
+	return []*cobra.Command{newInstall(sys)}
+}
 
 // installer is install's view of s, saying what it does on command's output. macOS's install
 // reaches no table, network or charon.

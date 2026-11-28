@@ -69,15 +69,20 @@ type flags struct {
 	domains, floors []string
 }
 
-// settings are the settings f gives, or an error that says what is wrong with them. A domain may
-// be written in any case, and with a dot at its end. A floor that routing.Refusal refuses with no
-// server's address, one wider than routing.MinBits, is wrong.
-func (f flags) settings() (files.Settings, error) {
+// settings are the settings f gives on os, or an error that says what is wrong with them. A
+// domain may be written in any case, and with a dot at its end. A floor that routing.Refusal
+// refuses with no server's address, one wider than routing.MinBits, is wrong. macOS needs a floor,
+// and refuses a /32 as routing.MacOSFloorRefusal says.
+func (f flags) settings(os files.OS) (files.Settings, error) {
 	if f.dns == "" || len(f.domains) == 0 {
 		return files.Settings{}, errors.New("install needs --dns ADDR and --domain NAME")
 	}
 	var s files.Settings
 	var errs []error
+	if os == files.MacOS && len(f.floors) == 0 {
+		errs = append(errs, errors.New("install needs --floor CIDR on macOS, which routes a "+
+			"grant inside a floor alone"))
+	}
 	dns, err := netip.ParseAddr(f.dns)
 	if err != nil {
 		errs = append(errs, fmt.Errorf("--dns %q is no address", f.dns))
@@ -96,7 +101,11 @@ func (f flags) settings() (files.Settings, error) {
 			errs = append(errs, fmt.Errorf("--floor %q is no range", floor))
 			continue
 		}
-		if why := routing.Refusal(p, nil); why != "" {
+		why := routing.Refusal(p, nil)
+		if why == "" && os == files.MacOS {
+			why = routing.MacOSFloorRefusal(p)
+		}
+		if why != "" {
 			errs = append(errs, fmt.Errorf("--floor %s: %s", p, why))
 		}
 		s.Floors = append(s.Floors, p)
