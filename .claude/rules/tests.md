@@ -66,7 +66,7 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
   server's address. `password_linux_test.go`, the `.p12`'s password. `status_linux_test.go`,
   `watchdog_linux_test.go`, `updown_linux_test.go` and `routing_linux_test.go` cover their commands.
   `install_macos_test.go` covers install on a fake macOS, and `status_test.go` status's report, its
-  exit statuses and macOS's help,
+  exit statuses and macOS's help. `updown_macos_test.go` covers updown's help on macOS,
   and `fake_linux_test.go` the fake system. `fake_test.go` holds the fake terminal and resolver,
   which both systems' tests share. `fixture_test.go` writes the profile's files, and
   `fixture_linux_test.go` gives install's arguments and reads what it wrote.
@@ -80,6 +80,7 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
 - `internal/updown`: `updown_test.go`, `Run` as the tunnel goes up, the ranges it learns or
   refuses, and its errors. `down_test.go`, the tunnel going down, as strongSwan stops or another
   SA grants the range. `source_test.go`, the virtual address that `Run` gives `Route`.
+  `macos_test.go`, macOS's grants inside a floor, and those it refuses.
 - `internal/status`: `status_test.go`, a healthy run, the resolver left unasked and the error its
   check keeps; `tunnel_test.go`, the SAs and their ranges. `dns_test.go`, the DNS check;
   `nat_test.go`, the NAT check; `routing_test.go`, the route and floor checks of learned ranges;

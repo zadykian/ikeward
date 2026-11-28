@@ -22,13 +22,13 @@ what one system alone compiles from what both do.
 
 - A file that Linux alone compiles takes a `_linux.go` name, and its tests `_linux_test.go`. They
   are `internal/host`'s netlink, nftables and `bindTo`, and `cmd/ikeward`'s commands but
-  `install` and `status`. A file that darwin alone compiles takes `_darwin.go`.
+  `install`, `status` and `updown`. A file that darwin alone compiles takes `_darwin.go`.
 - `cmd/ikeward` wires each system in `system_linux.go` and `system_darwin.go`: its `system`,
-  `live()`, `commands`, `installer` and `checkStatus`. darwin's `system` holds those of Linux's
-  fields that macOS has, so that the shared code reads either, and `checks`, a `status.MacOS`.
-  `root.go`, `main.go`, `main_test.go`, `system.go`, `install.go`, `flags.go` and `status.go` are
-  shared. `system.os` picks macOS's help, in `install_macos.go` and `status_macos.go`, which have
-  no build tag, so that Linux's tests read it.
+  `live()`, `commands`, `installer`, `checkStatus` and `updownSystem`. darwin's `system` holds
+  those of Linux's fields that macOS has, so that the shared code reads either, and `checks`, a
+  `status.MacOS`. `root.go`, `main.go`, `main_test.go`, `system.go`, `install.go`, `flags.go`,
+  `status.go` and `updown.go` are shared. `system.os` picks macOS's help, in `install_macos.go`,
+  `status_macos.go` and `updown_macos.go`, which have no build tag, so that Linux's tests read it.
 - Logic that needs no system call goes in a file with no build tag, tested on Linux with fakes. A
   `_darwin.go` file holds the calls that darwin alone compiles.
 - A name that one system's files alone use lives in that system's files: golangci-lint's `unused`
@@ -85,7 +85,10 @@ what one system alone compiles from what both do.
 - On, the checks are the IKE SA, the CHILD SA, the address on a utun, the floors, the grants'
   routes, the resolver out of that utun, and `/etc/resolver`'s files. A grant outside every floor
   of the settings fails, as updown routes a grant inside a floor alone.
-- `watchdog`, `routing`, `updown` and `uninstall` are Linux's.
+- `updown`, with `updown.System.MacOS` set, reads the settings each time. It routes a grant
+  inside a floor alone, through the utun, and refuses any other, up and down. It makes no floor
+  and records nothing: `ikeward on` makes the floors. It reads off's mark in systemctl's place.
+- `watchdog`, `routing` and `uninstall` are Linux's.
 
 ## The checks
 

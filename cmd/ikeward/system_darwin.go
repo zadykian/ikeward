@@ -11,6 +11,7 @@ import (
 	"github.com/zadykian/ikeward/internal/host"
 	"github.com/zadykian/ikeward/internal/install"
 	"github.com/zadykian/ikeward/internal/status"
+	"github.com/zadykian/ikeward/internal/updown"
 )
 
 // system is what ikeward's commands reach macOS through. Its fields are Linux's, those that
@@ -33,11 +34,18 @@ type system struct {
 	runsAs func(path string) (string, bool, error)
 	// checks are status's: launchd, charon, the utuns, the table and /etc/resolver.
 	checks status.MacOS
+	// route is the grants' routes in the one table, updownTunnel strongSwan as updown asks it,
+	// stops off's mark, and env the environment strongSwan runs updown in.
+	route        updown.Route
+	updownTunnel status.Tunnel
+	stops        updown.Stops
+	env          func(key string) string
 }
 
 // live is the system ikeward runs on.
 func live() system {
 	root, runner, charon := host.Root("/"), host.Commands{}, host.VICI{Socket: host.VICISocket}
+	table := host.RouteTable{Runner: runner, Utuns: host.Utuns{}}
 	return system{
 		os:    files.MacOS,
 		stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr,
@@ -47,19 +55,21 @@ func live() system {
 		checks: status.MacOS{
 			Tunnel: charon, Charon: charon,
 			Job:   host.Launchd{Runner: runner, VICI: charon},
-			Links: host.Utuns{}, Table: host.RouteTable{Runner: runner, Utuns: host.Utuns{}},
+			Links: host.Utuns{}, Table: table,
 			Names: host.ResolverFiles{Files: root},
 			Resolver: func(link string) status.Resolver {
 				return host.DNS{Link: link}
 			},
 			Files: root,
 		},
+		route: table, updownTunnel: host.VICI{Socket: host.VICISocket, NoBlock: true},
+		stops: host.Stop{Files: root}, env: os.Getenv,
 	}
 }
 
-// commands are macOS's: install and status.
+// commands are macOS's: install, status and updown.
 func commands(sys system) []*cobra.Command {
-	return []*cobra.Command{newInstall(sys), newStatus(sys)}
+	return []*cobra.Command{newInstall(sys), newStatus(sys), newUpdown(sys)}
 }
 
 // installer is install's view of s, saying what it does on command's output. macOS's install
@@ -67,6 +77,13 @@ func commands(sys system) []*cobra.Command {
 func (s system) installer(command *cobra.Command, dryRun bool) install.System {
 	return install.System{OS: s.os, Files: s.files, Runner: s.runner,
 		Out: command.OutOrStdout(), DryRun: dryRun}
+}
+
+// updownSystem is updown's view of s, saying what it does on out: a grant inside a floor alone,
+// and off's mark in systemctl's place.
+func (s system) updownSystem(out io.Writer) updown.System {
+	return updown.System{Route: s.route, Files: s.files, Tunnel: s.updownTunnel, Stops: s.stops,
+		MacOS: true, Env: s.env, Out: out}
 }
 
 // checkStatus is where the VPN stands, and what status's checks find.

@@ -89,7 +89,8 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
   `down-client`, the route goes, unless VICI, asked with `noblock` for 3 s at most, lists another SA
   of the connection up that grants the range. The floor stays. As systemd stops or restarts
   `strongswan.service` (`ActiveState` `deactivating`), charon no longer answers VICI, and the route
-  goes without asking. Tests fake `Route`, `Files`, `status.Tunnel` and `Runner`.
+  goes without asking. Tests fake `Route`, `Files`, `status.Tunnel` and `Runner`. On macOS, it
+  routes a grant inside a floor alone, as [macos.md](.claude/rules/macos.md) says.
 - `internal/host`: the live system behind those interfaces. That's files under a root directory,
   commands, the terminal, the clock, strongSwan's VICI socket, a DNS client bound to a link, the
   system's resolver, netlink and nftables. Its tests run a fake charon on a socket in a temporary

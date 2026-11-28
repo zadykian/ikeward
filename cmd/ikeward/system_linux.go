@@ -94,6 +94,12 @@ func (s system) installer(command *cobra.Command, dryRun bool) install.System {
 		Network: s.network, Charon: s.charon, Out: command.OutOrStdout(), DryRun: dryRun}
 }
 
+// updownSystem is updown's view of s, saying what it does on out.
+func (s system) updownSystem(out io.Writer) updown.System {
+	return updown.System{Route: s.route, Files: s.files, Tunnel: s.updownTunnel, Runner: s.runner,
+		Env: s.env, Out: out}
+}
+
 // status is the checks' view of s.
 func (s system) status() status.System {
 	return status.System{Tunnel: s.tunnel, Network: s.network, Resolver: s.resolver,

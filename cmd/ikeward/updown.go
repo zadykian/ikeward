@@ -8,7 +8,8 @@ import (
 	"github.com/zadykian/ikeward/internal/updown"
 )
 
-// updownLong is a variable, as it shows the floors' metric and the shortest prefix from routing.
+// updownLong is updown's help on Linux, a variable, as it shows the floors' metric and the
+// shortest prefix from routing.
 var updownLong = `Route each range the VPN server grants through the tunnel, as root.
 strongSwan runs ` + files.Binary + ` updown as the tunnel goes up or down, as
 the connection's updown says, once for each range the server granted. It says
@@ -53,18 +54,21 @@ To see the routes, the floors below them, and the ranges learned:
 
 // newUpdown is ikeward updown.
 func newUpdown(sys system) *cobra.Command {
+	long := updownLong
+	if sys.os == files.MacOS {
+		long = macOSUpdownLong
+	}
 	return &cobra.Command{
 		Use:                   "updown",
 		Short:                 "Set or remove a route through the tunnel, as strongSwan runs it",
-		Long:                  updownLong,
+		Long:                  long,
 		Args:                  noArgs,
 		DisableFlagsInUseLine: true,
 		RunE: func(command *cobra.Command, _ []string) error {
 			if err := sys.asRoot("updown", "changes the routes"); err != nil {
 				return err
 			}
-			return updown.System{Route: sys.route, Files: sys.files, Tunnel: sys.updownTunnel,
-				Runner: sys.runner, Env: sys.env, Out: command.OutOrStdout()}.Run(command.Context())
+			return sys.updownSystem(command.OutOrStdout()).Run(command.Context())
 		},
 	}
 }
