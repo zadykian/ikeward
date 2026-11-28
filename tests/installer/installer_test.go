@@ -11,13 +11,11 @@ package installer
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -41,16 +39,6 @@ exit 1
 `
 )
 
-// TestMain skips the installer's tests on macOS, which lacks the sha256sum they link, until
-// install.sh installs a binary there.
-func TestMain(m *testing.M) {
-	if runtime.GOOS == "darwin" {
-		fmt.Println("skipped: macOS has no sha256sum, and install.sh no binary for it yet")
-		os.Exit(0)
-	}
-	os.Exit(m.Run())
-}
-
 // installer is a world for install.sh: the releases its curl serves, the tools on its PATH, and
 // the directory it installs into, which it makes itself. It runs in work, an empty directory.
 type installer struct {
@@ -71,7 +59,12 @@ type result struct {
 
 func newInstaller(t *testing.T) *installer {
 	t.Helper()
-	root := t.TempDir()
+	// A path with no link, as macOS's TMPDIR is under /var, a link: sh's pwd gives it so, and the
+	// fake curl compares it with FAKE_ROOT.
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	in := &installer{
 		root:     root,
 		releases: filepath.Join(root, "releases"),

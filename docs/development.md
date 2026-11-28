@@ -32,10 +32,12 @@ CI's `macos` job runs the tests on macOS on arm64, the one place where darwin's 
 install commands on its own too, as an operator pastes it, in `sh` and `bash`. A block that sets
 `pipefail` runs in `sh` only where `sh` has it, which Ubuntu 24.04's `dash` lacks. A fake `curl`
 serves test releases over HTTPS alone and writes only into the test's directory, so no test reaches
-the network. A fake `less` keeps what it shows. A fake `uname` and `id` say the machine and the
-user, and the `PATH` holds nothing else but the tools the script runs. The script installs into a
-directory of the test's, through `IKEWARD_INSTALL_DIR`, never into `/usr/local/sbin`. The tests
-skip on macOS, which has no `sha256sum`, until `install.sh` installs a binary there.
+the network. It serves them over HTTP too at the address that `IKEWARD_RELEASES_URL` gives in
+GitHub's place. A fake `less` keeps what it shows. A fake `uname` and `id` say the machine and the
+user, Linux or macOS, and the `PATH` holds nothing else but the tools the script runs. Of
+`sha256sum` and `shasum`, it holds each the host has: macOS has `shasum` alone. The script installs
+into a directory of the test's, through `IKEWARD_INSTALL_DIR`, never into `/usr/local/sbin`. CI's
+`macos` job runs the tests on macOS too.
 
 ## The integration test
 

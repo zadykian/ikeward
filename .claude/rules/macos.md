@@ -128,7 +128,8 @@ what one system alone compiles from what both do.
 - `tests/macos` runs `route(8)`, launchd, charon and swanctl on that runner, as root: the one test
   that changes its host ([the test on macOS](../../docs/development.md#the-test-on-macos)). There,
   `RouteTable`'s `Holder` gives `lo0` in the utun's place.
-- `tests/installer` skips on macOS, which has no `sha256sum`.
+- `tests/installer` runs on macOS too, where `install.sh` takes the checksum by `shasum`. Its
+  temporary directory is a path with no link, as macOS's `TMPDIR` lies under `/var`, a link.
 - macOS caps a Unix socket's path at 104 bytes, which a path under its `TMPDIR` can pass. A test's
   socket goes under a short directory of `/tmp`, as the fake charon's does.
 
