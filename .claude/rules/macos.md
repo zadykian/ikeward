@@ -61,4 +61,4 @@ what one system alone compiles from what both do.
   routes a grant inside a floor alone.
 - `/etc/ikeward` and `/var/db/ikeward` are 0700, as the key lies under the first. `Write` takes a
   new directory's mode from its file, so `install` makes each by `Files.Mkdir` before it writes,
-  and sets the mode of one that exists.
+  and sets the mode of one that exists. `uninstall` removes both with what they hold.

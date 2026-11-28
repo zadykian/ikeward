@@ -57,3 +57,24 @@ func (s System) makeDirs(out *printer, due []dirChange) error {
 	}
 	return nil
 }
+
+// removeDirs removes the directories of s's layout with what they hold, or in a dry run says it
+// would. It leaves one that the system lacks.
+func (s System) removeDirs(out *printer) error {
+	for _, d := range s.layout().dirs {
+		if _, err := s.Files.Dir(d.path); errors.Is(err, fs.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return fmt.Errorf("cannot read %s: %w", d.path, err)
+		}
+		if s.DryRun {
+			out.printf("Would remove directory %s\n", d.path)
+			continue
+		}
+		if err := s.Files.RemoveDir(d.path); err != nil {
+			return fmt.Errorf("cannot remove directory %s: %w", d.path, err)
+		}
+		out.printf("Removed directory %s\n", d.path)
+	}
+	return nil
+}

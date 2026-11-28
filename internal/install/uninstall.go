@@ -12,8 +12,9 @@ import (
 
 // Uninstall stops and disables strongSwan and the watchdog's timer, and stops a run of the
 // watchdog, where systemd has them, then the routing's service. It removes routing.NATTable, the
-// rules, files.Table's routes, the files the record lists, and the other records. Then it has
-// systemd and networkd drop them, and removes files.Link. The packages stay.
+// rules, files.Table's routes, the files the record lists, the other records, and the directories
+// ikeward owns. Then it has systemd and networkd drop them, and removes files.Link. The packages
+// stay.
 func (s System) Uninstall() error {
 	out := &printer{w: s.Out}
 	l, ok := layouts[s.OS]
@@ -22,8 +23,7 @@ func (s System) Uninstall() error {
 	}
 	paths, err := s.record()
 	if errors.Is(err, fs.ErrNotExist) {
-		out.printf("Nothing to remove: there is no %s, which install writes\n", l.record)
-		return out.err
+		return s.noRecord(out, l.record)
 	}
 	if err != nil {
 		return err
@@ -54,6 +54,9 @@ func (s System) Uninstall() error {
 		if err := s.remove(out, p); err != nil {
 			return err
 		}
+	}
+	if err := s.removeDirs(out); err != nil {
+		return err
 	}
 	for _, command := range [][]string{{"systemctl", "daemon-reload"}, {"networkctl", "reload"}} {
 		if err := s.run(out, command[0], command[1:]...); err != nil {
@@ -166,4 +169,14 @@ func (s System) removeLink(out *printer, name string) error {
 	}
 	out.printf("Removed link %s\n", name)
 	return nil
+}
+
+// noRecord says that install left no record, and removes the directories, which outlive it where
+// install stopped before it wrote one, or uninstall failed after it removed one.
+func (s System) noRecord(out *printer, record string) error {
+	out.printf("Nothing to remove: there is no %s, which install writes\n", record)
+	if err := s.removeDirs(out); err != nil {
+		return err
+	}
+	return out.err
 }
