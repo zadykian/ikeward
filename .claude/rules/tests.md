@@ -81,7 +81,8 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
 - `internal/status`: `status_test.go`, a healthy run, the resolver left unasked and the error its
   check keeps; `tunnel_test.go`, the SAs and their ranges. `dns_test.go`, the DNS check;
   `nat_test.go`, the NAT check; `routing_test.go`, the route and floor checks of learned ranges;
-  `unhealthy_test.go`, each check failing. `internal/watchdog`: `watchdog_test.go`, the restarts,
+  `unhealthy_test.go`, each check failing. `macos_test.go`, where the VPN stands on macOS, and
+  `macoschecks_test.go`, its checks. `internal/watchdog`: `watchdog_test.go`, the restarts,
   their limit and errors; `unmendable_test.go`, the failures a restart doesn't mend;
   `routing_test.go`, the routing's repairs. `internal/routing`: `routing_test.go`;
   `learned_test.go`, the record of learned ranges and their floors; `refusal_test.go`, the ranges

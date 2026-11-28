@@ -12,6 +12,9 @@
 //     each range of the settings, and one for each range routing.Learned records;
 //   - through nftables, that ikeward's NAT table masquerades what leaves by ikeward0.
 //
+// On macOS, MacOS.Check first tells whether the VPN is on, off or neither, by launchd's job and
+// what on leaves, and checks it where it's on.
+//
 // Each check reaches the system through an interface, which unit tests replace with a fake.
 package status
 
@@ -225,6 +228,11 @@ func (s System) address(t tunnel) Result {
 // look right but that carries nothing. Where failed of the checks before it failed, it asks
 // nothing, as the query would not go through the tunnel.
 func (s System) resolver(ctx context.Context, settings files.Settings, failed int) Result {
+	return ask(ctx, s.Resolver, settings, failed)
+}
+
+// ask is the resolver check, with res as the settings' resolver, asked out the tunnel's link.
+func ask(ctx context.Context, res Resolver, settings files.Settings, failed int) Result {
 	r := Result{Name: ResolverCheck}
 	if failed > 0 {
 		r.Detail = "not asked, as the tunnel's checks failed"
@@ -233,7 +241,7 @@ func (s System) resolver(ctx context.Context, settings files.Settings, failed in
 	ctx, cancel := context.WithTimeout(ctx, resolverTimeout)
 	defer cancel()
 	server := net.JoinHostPort(settings.DNS.String(), "53")
-	if err := s.Resolver.Lookup(ctx, server, settings.Probe); err != nil {
+	if err := res.Lookup(ctx, server, settings.Probe); err != nil {
 		r.Err = err
 		r.Detail = fmt.Sprintf("%s gives no address for %s: %v", settings.DNS, settings.Probe, err)
 		// An answer, if with no address, crossed the tunnel both ways.
