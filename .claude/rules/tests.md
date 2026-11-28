@@ -71,8 +71,9 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
   half way, the journal and the rerun. `steps_test.go`, the steps due by the files they read, and
   `AllSteps`; `probe_test.go`, each probe making its step due. `dry_run_test.go`, `--dry-run`;
   `failures_test.go`, failed commands, the journal's errors and output; `uninstall_test.go`,
-  `uninstall`; `diff_test.go`, the diffs; `layout_test.go`, each system's records;
-  `dirs_test.go`, the directories install makes first and uninstall removes.
+  `uninstall`; `diff_test.go`, the diffs; `layout_test.go`, each system's records.
+  `dirs_test.go`, the directories install makes first and uninstall removes. `macos_test.go`,
+  macOS's install, with no step and no charon.
 - `internal/updown`: `updown_test.go`, `Run` as the tunnel goes up, the ranges it learns or
   refuses, and its errors. `down_test.go`, the tunnel going down, as strongSwan stops or another
   SA grants the range. `source_test.go`, the virtual address that `Run` gives `Route`.

@@ -5,7 +5,8 @@
 // networkd and strongSwan take them up, ikeward's routing before strongSwan, in the steps due
 // alone. Uninstall removes install's files again, the rules, files.Table's routes, the NAT table
 // and files.Link. Both reach the system through Files, Runner, Tables and Network, and install
-// reads Charon too. With DryRun, they print what they would change, and change nothing.
+// reads Charon too. With DryRun, they print what they would change, and change nothing. On macOS,
+// install needs Homebrew's strongSwan, installs no package and takes no step: it writes the files.
 package install
 
 import (
@@ -159,6 +160,9 @@ func (s System) Install(ctx context.Context, p *profile.Profile, settings files.
 	out.printf("The profile gives:\n")
 	for _, line := range p.Summary() {
 		out.printf("  %s\n", line)
+	}
+	if err := s.needStrongSwan(); err != nil {
+		return false, err
 	}
 	missing := s.missing()
 	if len(missing) > 0 {

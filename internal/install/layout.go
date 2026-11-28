@@ -35,6 +35,8 @@ type layout struct {
 	// packages are those install has apt-get install where missing, and steps its steps.
 	packages []string
 	steps    []step
+	// strongSwan is the program of strongSwan's that install needs and cannot install, or empty.
+	strongSwan string
 }
 
 // layouts are the systems' layouts. Linux's directories are the system's, which uninstall leaves.
@@ -48,7 +50,8 @@ var layouts = map[files.OS]layout{
 	// step there: ikeward on starts charon.
 	files.MacOS: {
 		record: MacOSRecord, journal: MacOSJournal, records: []string{MacOSJournal},
-		dirs: []dir{{files.MacOSDir, 0o700}, {files.MacOSRecords, 0o700}},
+		dirs:       []dir{{files.MacOSDir, 0o700}, {files.MacOSRecords, 0o700}},
+		strongSwan: files.MacOSCharon,
 	},
 }
 
