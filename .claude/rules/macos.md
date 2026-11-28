@@ -51,3 +51,5 @@ what one system alone compiles from what both do.
   plist lies outside `/Library/LaunchDaemons`, so nothing loads it at boot.
 - `strongswan.conf` sets `charon.load` to `files.macOSPlugins`, without stroke and osx-attr. A
   `load = no` per plugin does nothing without `load_modular`: charon would take Homebrew's list.
+- The records, `settings` among them, lie under `files.MacOSRecords`, `/var/db/ikeward`, in place
+  of Linux's `/var/lib/ikeward`, which macOS lacks. `files.MacOSSettings` is `settings`' place.

@@ -24,15 +24,20 @@ func macOSFile(path string) (File, error) {
 }
 
 // macOS's files are root's own, under MacOSDir: neither in /opt/homebrew/etc, the user's, nor in
-// /Library/LaunchDaemons, which launchd loads at boot. SettingsFile alone lies elsewhere.
+// /Library/LaunchDaemons, which launchd loads at boot. The settings lie under MacOSRecords, which
+// macOS's /var/db holds in place of Linux's /var/lib.
 func TestMacOSPaths(t *testing.T) {
 	files, err := Generate(MacOS, profiles["issued"], testSettings)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range files {
-		if !strings.HasPrefix(f.Path, MacOSDir+"/") && f.Path != SettingsFile {
-			t.Errorf("%s lies outside %s", f.Path, MacOSDir)
+		dir := MacOSDir
+		if f.Path == MacOSSettings {
+			dir = MacOSRecords
+		}
+		if !strings.HasPrefix(f.Path, dir+"/") {
+			t.Errorf("%s lies outside %s", f.Path, dir)
 		}
 	}
 }
@@ -110,15 +115,14 @@ func TestMacOSConnection(t *testing.T) {
 	}
 }
 
-// No file of strongSwan's or launchd's on macOS names Linux's link or the watchdog, which macOS
-// lacks. SettingsFile is Linux's.
+// No file on macOS names Linux's link or the watchdog, which macOS lacks, nor Linux's records.
 func TestMacOSNamesNoLinux(t *testing.T) {
 	files, err := Generate(MacOS, profiles["options"], testSettings)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range files[:len(files)-1] {
-		for _, word := range []string{Link, "watchdog", "systemd", "networkd"} {
+	for _, f := range files {
+		for _, word := range []string{Link, "watchdog", "systemd", "networkd", "/var/lib"} {
 			if bytes.Contains(bytes.ToLower(f.Data), []byte(word)) {
 				t.Errorf("%s names %s:\n%s", f.Path, word, f.Data)
 			}

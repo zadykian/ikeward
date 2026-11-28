@@ -31,8 +31,8 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
   default dependencies. `SettingsFile`, `/var/lib/ikeward/settings`, holds `Settings`: the remote
   network's resolver, domains, probe and floors, from `install`'s flags. `Credentials` gives the
   certificate, the CA and the key, `0600`, in PEM. `Generate` and `Credentials` take the system,
-  `Linux` or `MacOS`, whose files `testdata/SYSTEM` holds for two profiles. macOS's are in
-  [macos.md](.claude/rules/macos.md).
+  `Linux` or `MacOS`, whose files `testdata/SYSTEM` holds for two profiles. macOS's, its settings
+  under `/var/db/ikeward` among them, are in [macos.md](.claude/rules/macos.md).
 - `internal/routing`: `routing`, which `ikeward-routing.service` runs as the server boots. Through
   netlink, it adds `Rules` where missing, `32000: lookup main suppress_prefixlength 0` and
   `32001: lookup 220 suppress_prefixlength 0`, then removes any other rule of table 220, as

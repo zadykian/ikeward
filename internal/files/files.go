@@ -15,7 +15,7 @@
 //
 // On macOS, the files are root's, under MacOSDir, in place of Homebrew's. They are a whole
 // strongswan.conf, a swanctl.conf, the connection without Link, launchd's job of charon, and
-// SettingsFile.
+// MacOSSettings, which lies under MacOSRecords.
 package files
 
 import (
@@ -89,7 +89,7 @@ type File struct {
 // for the connection. They are copies, so that no template can reach the profile's private key.
 type fields struct {
 	Header, Note, Binary, Connection, CACert, Link, LinkULA, Watchdog, Routing string
-	SettingsFile, Conf, Socket, Label, Charon, Plugins                         string
+	SettingsFile, Readers, Conf, Socket, Label, Charon, Plugins                string
 	Name, Server, RemoteID, LocalID, IKEProposals, ESPProposals                string
 	Table, Port, InterfaceID                                                   int
 	Settings                                                                   Settings
@@ -118,11 +118,15 @@ func Generate(sys OS, p *profile.Profile, s Settings) ([]File, error) {
 	in := fields{
 		Header: header, Note: note, Binary: Binary, Connection: Connection, CACert: CACert,
 		Link: Link, LinkULA: LinkULA, Watchdog: Watchdog, Routing: Routing,
-		SettingsFile: SettingsFile, Conf: MacOSConf, Socket: MacOSSocket, Label: MacOSLabel,
+		SettingsFile: SettingsFile, Readers: "ikeward routing, status and the watchdog",
+		Conf: MacOSConf, Socket: MacOSSocket, Label: MacOSLabel,
 		Charon: MacOSCharon, Plugins: macOSPlugins,
 		Name: p.Name, Server: p.Server, RemoteID: p.RemoteID, LocalID: p.LocalID,
 		IKEProposals: p.IKEProposals, ESPProposals: p.ESPProposals,
 		Table: Table, Port: p.Port, InterfaceID: InterfaceID, Settings: s,
+	}
+	if sys == MacOS {
+		in.SettingsFile, in.Readers = MacOSSettings, "ikeward on, status and updown"
 	}
 	files := make([]File, 0, len(set))
 	for _, t := range set {

@@ -5,6 +5,11 @@ package files
 const (
 	// MacOSDir holds ikeward's files of strongSwan and launchd on macOS.
 	MacOSDir = "/etc/ikeward"
+	// MacOSRecords holds ikeward's records on macOS, root's and mode 0700. macOS has no
+	// /var/lib: its own daemons keep theirs under /var/db.
+	MacOSRecords = "/var/db/ikeward"
+	// MacOSSettings is SettingsFile's place on macOS.
+	MacOSSettings = MacOSRecords + "/settings"
 	// MacOSConf is the whole strongswan.conf that charon and swanctl read on macOS, as
 	// STRONGSWAN_CONF names it, in place of Homebrew's.
 	MacOSConf = MacOSDir + "/strongswan.conf"
@@ -35,7 +40,7 @@ var macOSTemplates = parse([]source{
 	{MacOSSwanctl + "/swanctl.conf", swanctlText},
 	{MacOSSwanctl + "/conf.d/" + Connection + ".conf", macOSConnectionText},
 	{MacOSPlist, plistText},
-	{SettingsFile, settingsText},
+	{MacOSSettings, settingsText},
 })
 
 // macOSConfText is strongswan.conf, whole: with STRONGSWAN_CONF set, charon and swanctl read no

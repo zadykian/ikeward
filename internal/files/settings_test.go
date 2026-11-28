@@ -8,8 +8,9 @@ import (
 	"testing"
 )
 
-// SettingsFile reads back as the settings Generate wrote it from, with two domains or none of the
-// floors as with one. Link's network sends each domain's names to the resolver.
+// Each system's settings file reads back as the settings Generate wrote it from. Linux's is at
+// SettingsFile and macOS's at MacOSSettings, with two domains or none of the floors as with one.
+// Link's network sends each domain's names to the resolver.
 func TestSettingsFile(t *testing.T) {
 	two := Settings{
 		DNS: netip.MustParseAddr("10.1.2.3"), Domains: []string{"example.test", "example.org"},
@@ -20,17 +21,23 @@ func TestSettingsFile(t *testing.T) {
 	none := testSettings
 	none.Floors = nil
 	for _, s := range []Settings{testSettings, two, none} {
+		for sys, path := range map[OS]string{Linux: SettingsFile, MacOS: MacOSSettings} {
+			files, err := Generate(sys, profiles["issued"], s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			last := files[len(files)-1]
+			if last.Path != path {
+				t.Fatalf("Generate's last file is %s, not %s", last.Path, path)
+			}
+			read, err := ParseSettings(last.Data)
+			if err != nil || !reflect.DeepEqual(read, s) {
+				t.Errorf("%s reads as %+v, %v; want %+v:\n%s", path, read, err, s, last.Data)
+			}
+		}
 		files, err := Generate(Linux, profiles["issued"], s)
 		if err != nil {
 			t.Fatal(err)
-		}
-		last := files[len(files)-1]
-		if last.Path != SettingsFile {
-			t.Fatalf("Generate's last file is %s, not %s", last.Path, SettingsFile)
-		}
-		read, err := ParseSettings(last.Data)
-		if err != nil || !reflect.DeepEqual(read, s) {
-			t.Errorf("%s reads as %+v, %v; want %+v:\n%s", SettingsFile, read, err, s, last.Data)
 		}
 		network := files[slices.IndexFunc(files, func(f File) bool {
 			return f.Path == "/etc/systemd/network/25-"+Link+".network"
