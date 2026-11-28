@@ -9,8 +9,8 @@ What each document holds. How to write them is in the `writing` skill and [writi
 
 - [README.md](../../README.md) is the overview.
   It says what ikeward is for and whom it suits, what it needs, and how to install, set up and run
-  it. Then come the routing, the limits, security, and how to uninstall it. Its `More` gives a line
-  per topic, linking the topic's page in `docs/`, and links the files below.
+  it, on a Mac too. Then come the routing, the limits, security, and how to uninstall it. Its
+  `More` gives a line per topic, linking the topic's page in `docs/`, and links the files below.
 - The README's install commands are those `tests/installer` runs, each block on its own, as its
   package comment says. They change together.
 - `docs/` holds what the README leaves out, a page per topic, each linking back to the README:
@@ -20,6 +20,9 @@ What each document holds. How to write them is in the `writing` skill and [writi
   - [nat.md](../../docs/nat.md): the order of the rules, `updown`'s routes, the ranges it learns,
     and the grants it refuses. The floors, the NAT rule, forwarded networks and the firewall, and
     setting them again.
+  - [macos.md](../../docs/macos.md): ikeward on a Mac. Root's and Homebrew's files, the floors and
+    the grants, what stays until `off`, one certificate on two machines, and the menu bar's switch.
+    It and the README say that macOS is untried until the trials pass.
   - [profile.md](../../docs/profile.md): the profile's files and their flags, what ikeward reads of
     them, and what it refuses.
   - [macos-trial.md](../../docs/macos-trial.md): the script that tries ikeward on a real Mac, what

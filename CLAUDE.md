@@ -124,8 +124,8 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
   its version first. `IKEWARD_RELEASES_URL` stands in for GitHub's releases, over HTTP too, for a
   test.
 - `docs/`: what the README leaves out, a page per topic. The pages cover the checks and the
-  watchdog, the routing and the NAT rule, the profile, building and testing, the gates, and
-  maintaining: pull requests, a fork's, and releases.
+  watchdog, the routing and the NAT rule, the profile, macOS, building and testing, and the gates.
+  A last page covers maintaining: pull requests, a fork's, and releases.
 - `tests/macos/trial.sh`, with `trials.sh`: POSIX sh that a person runs as root on a real Mac, for
   the facts that only a Mac settles. Its seven trials print `ok` or `FAIL`, and pause where the
   person acts. No test or job runs it. [macos-trial.md](docs/macos-trial.md) says how.
