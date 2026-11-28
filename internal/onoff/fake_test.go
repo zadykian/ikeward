@@ -37,6 +37,11 @@ type mac struct {
 	killAt int
 	fail   map[string]error
 	now    time.Time
+	// expires, where set, is when on's context ends, which a sleep past it returns, as
+	// host.Clock does.
+	expires time.Time
+	// hang has status wait until on's context ends, as a check that runs out of time does.
+	hang bool
 }
 
 // killed is the panic of a kill.

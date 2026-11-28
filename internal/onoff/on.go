@@ -156,11 +156,15 @@ func (s System) answer(ctx context.Context, w wait) error {
 		if err == nil {
 			return s.printf("charon answers on %s\n", files.MacOSSocket)
 		}
+		late := fmt.Errorf("charon did not answer on %s within %v: %w", files.MacOSSocket,
+			w.timeout, err)
 		if !s.Clock.Now().Before(w.deadline) {
-			return fmt.Errorf("charon did not answer on %s within %v: %w", files.MacOSSocket,
-				w.timeout, err)
+			return late
 		}
-		if err := s.Clock.Sleep(ctx, charonPoll); err != nil {
+		// on's timeout ends ctx, and so the sleep, just before w's deadline.
+		if err := s.Clock.Sleep(ctx, charonPoll); errors.Is(err, context.DeadlineExceeded) {
+			return late
+		} else if err != nil {
 			return err
 		}
 	}
@@ -193,18 +197,31 @@ func (s System) passed(ctx context.Context, w wait) error {
 			return err
 		case passes(report):
 			return s.on(report, "The VPN is on\n")
-		case report.Off || report.Neither != "" && len(report.Results) == 0:
+		case report.Off:
+			return fmt.Errorf("the VPN is neither on nor off: %s", why(report))
+		case errors.Is(ctx.Err(), context.DeadlineExceeded):
+			// on's timeout ended ctx inside the checks, which then found no answer.
+			return s.unpassed(report, w)
+		case report.Neither != "" && len(report.Results) == 0:
 			return fmt.Errorf("the VPN is neither on nor off: %s", why(report))
 		case !s.Clock.Now().Before(w.deadline):
-			if err := s.results(report); err != nil {
-				return err
-			}
-			return fmt.Errorf("status did not pass within %v: %s", w.timeout, why(report))
+			return s.unpassed(report, w)
 		}
-		if err := s.Clock.Sleep(ctx, statusPoll); err != nil {
+		// on's timeout ends ctx, and so the last sleep, just before w's deadline.
+		if err := s.Clock.Sleep(ctx, statusPoll); errors.Is(err, context.DeadlineExceeded) {
+			return s.unpassed(report, w)
+		} else if err != nil {
 			return err
 		}
 	}
+}
+
+// unpassed prints report's results, and says that status did not pass within w's timeout.
+func (s System) unpassed(report status.Report, w wait) error {
+	if err := s.results(report); err != nil {
+		return err
+	}
+	return fmt.Errorf("status did not pass within %v: %s", w.timeout, why(report))
 }
 
 // passes is whether report finds the VPN on, with every check passing.
