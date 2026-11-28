@@ -9,10 +9,11 @@ import (
 )
 
 // fakeGate stands for go, gofmt, tools/run or tools/valecheck. It logs its name and arguments to
-// FAKE_LOG, a line a run, and fails where the line matches the pattern FAKE_FAIL. Run as
-// sizecheck -scripts on a file whose name ends in .sh, it prints that name.
+// FAKE_LOG, a line a run. Where GOOS is set, the line starts with GOOS and GOARCH. It fails where
+// the line matches the pattern FAKE_FAIL. Run as sizecheck -scripts on a file whose name ends in
+// .sh, it prints that name.
 const fakeGate = `#!/bin/sh
-run="${0##*/} $*"
+run="${GOOS:+GOOS=$GOOS GOARCH=$GOARCH }${0##*/} $*"
 printf '%s\n' "$run" >>"$FAKE_LOG"
 case $run in
 "go run ./tools/sizecheck -scripts "*.sh) echo "${run##* }" ;;
@@ -48,7 +49,9 @@ var lintFileTests = []struct {
 	runs       []string
 }{
 	{file: "b/c.go", runs: lintFile("b/c.go", "gofmt -l b/c.go",
-		"run golangci-lint run --allow-serial-runners ./b/", "valecheck b/c.go")},
+		"run golangci-lint run --allow-serial-runners ./b/",
+		"GOOS=darwin GOARCH=arm64 run golangci-lint run --allow-serial-runners ./b/",
+		"valecheck b/c.go")},
 	{file: "a.md", runs: markdownRuns},
 	{file: "a.md", fail: "run lychee *", runs: markdownRuns},
 	{file: ".github/workflows/ci.yml", runs: lintFile(".github/workflows/ci.yml",

@@ -15,12 +15,12 @@ a gate that fails, so its log shows each one that does.
 
 - `vet`: ShellCheck and `shfmt -d -i 4` on the shell scripts, each read as POSIX sh, whatever its
   shebang: `shellcheck -s sh` and `shfmt -ln posix`. Then come gofmt on the Go files git lists and
-  `go vet` on the Go module. The scripts are the files git lists that
-  `go run ./tools/sizecheck -scripts` finds by their name or their shebang, as the size caps take
-  them. It fails where git lists no script. gofmt reads no file git ignores, as one in a work tree
-  of Claude Code's under `.claude/worktrees`.
+  `go vet` on the Go module, as built for the host, then for darwin/arm64. The scripts are the
+  files git lists that `go run ./tools/sizecheck -scripts` finds by their name or their shebang,
+  as the size caps take them. It fails where git lists no script. gofmt reads no file git ignores,
+  as one in a work tree of Claude Code's under `.claude/worktrees`.
 - `golangci-lint`: the linters `.golangci.yml` sets, once `golangci-lint config verify` has
-  checked that file.
+  checked that file. They read the module as built for the host, then for darwin/arm64.
 - `sizecheck`: `tools/sizecheck`, the size caps. A Go, Markdown, YAML or shell file has 300 lines
   at most.
 - `vale`: `tools/valecheck`, Vale on the Markdown files and on the Go comments, with `.vale.ini`
@@ -30,7 +30,7 @@ a gate that fails, so its log shows each one that does.
 - `rumdl`: the form of the Markdown files, as `.rumdl.toml` sets it. It keeps rumdl's defaults,
   with lines of 100 columns at most, but for code blocks and tables.
 - `govulncheck`: the known vulnerabilities in the Go module and its dependencies, and in the
-  builds of ikeward for Linux ([govulncheck](#govulncheck)).
+  builds of ikeward for Linux and darwin/arm64 ([govulncheck](#govulncheck)).
 - `licenses`: the license of each module that a build of ikeward holds, by go-licenses
   ([licenses](#licenses)).
 - `actionlint`: the workflows, and their shell scripts through the pinned ShellCheck. Its pyflakes
@@ -199,9 +199,10 @@ Markdown, or a doc link in Go, as `[files.Link]`, ends a sentence as a word does
 
 ## Licenses
 
-`make licenses` runs go-licenses' `check` on `./cmd/ikeward`, as built for Linux. Each module that
-a build holds must be under a license of the Makefile's `LICENSES`, all permissive. Its warning
-that it cannot read `golang.org/x/sys`'s assembly is no finding, as assembly imports nothing.
+`make licenses` runs go-licenses' `check` on `./cmd/ikeward`, as built for Linux, then for
+darwin/arm64. Each module that a build holds must be under a license of the Makefile's
+`LICENSES`, all permissive. Its warning that it cannot read `golang.org/x/sys`'s assembly is no
+finding, as assembly imports nothing.
 
 `make notices` writes `dist/third-party-notices.txt`: each module's name, version, license and
 the license's text, through `tools/notices.tmpl`, then Go's own, for its standard library. CI's
@@ -209,11 +210,11 @@ the license's text, through `tools/notices.tmpl`, then Go's own, for its standar
 
 ## govulncheck
 
-govulncheck runs three times. The first run, with `-show verbose`, prints every finding, and fails
+govulncheck runs four times. The first run, with `-show verbose`, prints every finding, and fails
 on one whose trace reaches a function ikeward calls. The others, with `-mode binary -scan package`,
-read a build of ikeward each, for linux/amd64 and linux/arm64, as `make build` makes them. Each
-fails on a finding in a package its build holds, on that platform: an advisory for Windows alone
-passes. A finding in a module ikeward requires alone is printed, and passes.
+read a build of ikeward each: for linux/amd64 and linux/arm64, as `make build` makes them, and for
+darwin/arm64. Each fails on a finding in a package its build holds, on that platform: an advisory
+for Windows alone passes. A finding in a module ikeward requires alone is printed, and passes.
 
 GO-2026-5932, in `golang.org/x/crypto/openpgp`, is such a finding. That package is unmaintained,
 and will never be fixed. ikeward never imports it: `go-pkcs12` requires `golang.org/x/crypto` for

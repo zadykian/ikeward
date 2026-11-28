@@ -164,9 +164,10 @@ func TestRunPath(t *testing.T) {
 }
 
 // fakeLogged is a go, gofmt or tools/run that logs its name and arguments to FAKE_LOG, a line a
-// run. As go run ./tools/sizecheck -scripts, it prints the script hook.sh.
+// run. Where GOOS is set, the line starts with GOOS and GOARCH. As go run ./tools/sizecheck
+// -scripts, it prints the script hook.sh.
 const fakeLogged = `#!/bin/sh
-printf '%s %s\n' "${0##*/}" "$*" >>"$FAKE_LOG"
+printf '%s%s %s\n' "${GOOS:+GOOS=$GOOS GOARCH=$GOARCH }" "${0##*/}" "$*" >>"$FAKE_LOG"
 [ "$*" != "run ./tools/sizecheck -scripts" ] || echo hook.sh
 `
 
@@ -201,7 +202,8 @@ func TestVet(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"go run ./tools/sizecheck -scripts", "run shellcheck -s sh hook.sh",
-		"run shfmt -ln posix -d -i 4 hook.sh", "gofmt -l a.go b/c.go new.go", "go vet ./..."}
+		"run shfmt -ln posix -d -i 4 hook.sh", "gofmt -l a.go b/c.go new.go", "go vet ./...",
+		"GOOS=darwin GOARCH=arm64 go vet ./..."}
 	var got []string
 	for line := range strings.Lines(string(data)) {
 		if fields := strings.Fields(line); fields[0] == "gofmt" {
