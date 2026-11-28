@@ -1,7 +1,8 @@
 name: release
 
-# A tag vX.Y.Z publishes a release: ikeward-linux-amd64 and -arm64, ikeward.sha256 listing them,
-# install.sh, which installs them as the README says, and third-party-notices.txt.
+# A tag vX.Y.Z publishes a release: ikeward-linux-amd64 and -arm64 and ikeward-darwin-arm64,
+# ikeward.sha256 listing them, install.sh, which installs them as the README says, and
+# third-party-notices.txt. install.sh installs the build on macOS before anything is published.
 #
 # install.sh takes IKEWARD_VERSION as X.Y.Z alone, with no leading zero, so no other tag publishes:
 # the check job refuses one that the tag filter lets through, as v01.2.3.
@@ -56,8 +57,77 @@ jobs:
         env:
           DENYLIST: ${{ secrets.DENYLIST }}
 
-  publish:
+
+  # make build and make notices, kept as the artifact dist for the jobs below: what they try and
+  # publish is what this job built. A build that fails for any platform fails the release before
+  # anything is published. The runner is linux/amd64, so its binary must say the tag's version.
+  build:
     needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          # Nothing restored from a cache goes into what is published.
+          cache: false
+      - name: Build
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          make build VERSION="${TAG#v}"
+          make notices
+          test "$(dist/ikeward-linux-amd64 --version)" = "ikeward version ${TAG#v}"
+          (cd dist && sha256sum -c ikeward.sha256)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  # install.sh on macOS on arm64, as root, from the build served on localhost as GitHub serves a
+  # release: it downloads ikeward-darwin-arm64, checks it by shasum or sha256sum and runs it for
+  # its version, then installs it. The binary installed must say the tag's version.
+  macos:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Install the build by install.sh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          served=$RUNNER_TEMP/releases
+          mkdir -p "$served/download"
+          cp -R dist "$served/download/$TAG"
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory "$served" \
+            >"$RUNNER_TEMP/http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            ! curl -fsS -o /dev/null "http://127.0.0.1:8000/download/$TAG/ikeward.sha256" || break
+            sleep 1
+          done
+          sudo env IKEWARD_RELEASES_URL=http://127.0.0.1:8000 IKEWARD_VERSION="${TAG#v}" \
+            IKEWARD_INSTALL_DIR="$RUNNER_TEMP/sbin" sh dist/install.sh
+          test "$("$RUNNER_TEMP/sbin/ikeward" --version)" = "ikeward version ${TAG#v}"
+
+  # Publishes what build made and macos installed, the same files. GitHub writes the notes from the
+  # pull requests since the last release. denycheck reads them and every file of dist before
+  # anything is published.
+  publish:
+    needs: [build, macos]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -69,22 +139,12 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
-          # Nothing restored from a cache goes into what is published.
           cache: false
-      # make build: a static binary per platform, ikeward.sha256 and install.sh, in dist. make
-      # notices adds the licenses of what the binaries hold. A build that fails for any platform
-      # fails the job before anything is published. The runner is linux/amd64, so its binary must
-      # say the tag's version.
-      - name: Build
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          make build VERSION="${TAG#v}"
-          make notices
-          test "$(dist/ikeward-linux-amd64 --version)" = "ikeward version ${TAG#v}"
-          (cd dist && sha256sum -c ikeward.sha256)
-      # GitHub writes the notes from the pull requests since the last release. denycheck reads
-      # them and every file of dist before anything is published.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - run: cd dist && sha256sum -c ikeward.sha256
       - name: Write the notes
         env:
           GH_TOKEN: ${{ github.token }}
@@ -106,5 +166,6 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           gh release create "$TAG" dist/ikeward-linux-amd64 dist/ikeward-linux-arm64 \
-            dist/ikeward.sha256 dist/install.sh dist/third-party-notices.txt --title "$TAG" \
-            --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
+            dist/ikeward-darwin-arm64 dist/ikeward.sha256 dist/install.sh \
+            dist/third-party-notices.txt --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" \
+            --verify-tag

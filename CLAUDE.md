@@ -144,7 +144,8 @@ employer and holds no secret, as [writing.md](.claude/rules/writing.md) says.
   `macos` job runs the tests on macOS on arm64, a darwin/arm64 build's `--version` and
   `tests/macos`.
   `.github/workflows/release.yml`, on a tag `vX.Y.Z`, runs `make check` and publishes what
-  `make build` and `make notices` make, once denycheck reads it. `pr-text.yml` runs denycheck on
+  `make build` and `make notices` make, once `install.sh` installs it on macOS and denycheck reads
+  it. `pr-text.yml` runs denycheck on
   a pull request's title, body and branch, and `history.yml` runs `make history` each week.
   `rules.yml` runs zadykian/toolkit's checks of a pull request's commits, description and terms,
   and `issues.yml` its check of an issue against the issue form, as it opens or changes. They
@@ -210,9 +211,9 @@ Each rule links where its reason lives: a docs page, a comment or a CI job.
 - `CGO_ENABLED=0`, for linux/amd64 and linux/arm64, and darwin/arm64, which `make vet` and
   `make golangci-lint` check too (the [Makefile](Makefile)'s `build` and `vet`).
 - `make build`'s names, `ikeward-OS-ARCH` and `ikeward.sha256`, change only together with
-  `install.sh`, which relies on them; `install.sh` keeps its name, which the README's install
-  commands download (the [Makefile](Makefile)'s `build`,
-  [release.yml](.github/workflows/release.yml)).
+  `install.sh`, which relies on them and on `IKEWARD_RELEASES_URL`, which release.yml's `macos` job
+  sets. `install.sh` keeps its name, which the README's install commands download (the
+  [Makefile](Makefile)'s `build`, [release.yml](.github/workflows/release.yml)).
 - `make check` and `make lint` fail on any finding, warnings included, in any line of any file
   ([the checks](docs/checks.md), CI's `check` and `lint` jobs in
   [ci.yml](.github/workflows/ci.yml)). The exceptions are govulncheck's finding in a module
