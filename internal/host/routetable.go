@@ -16,7 +16,14 @@ type RouteTable struct {
 	// Runner runs route(8).
 	Runner install.Runner
 	// Utuns find the utun that holds the virtual address.
-	Utuns Utuns
+	Utuns Holder
+}
+
+// Holder finds the link that holds an address: Utuns on a Mac, and lo0 in tests/macos, as CI's
+// runner has no tunnel.
+type Holder interface {
+	// Holding returns the name of the link that holds addr, and whether one does.
+	Holding(addr netip.Addr) (name string, ok bool, err error)
 }
 
 // lo0Gateway is a floor's gateway, which puts its reject route on lo0, so that it outlives the
