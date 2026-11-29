@@ -145,14 +145,14 @@ func reason(err error) error {
 }
 
 // Commands runs programs as ikeward's commands need them: with no input, and in ikeward's
-// environment with DEBIAN_FRONTEND=noninteractive, so that apt-get asks nothing.
+// environment with commandEnv's variables, which win over its own.
 type Commands struct{}
 
 // Run runs the program name with args and returns what it printed on stdout. Where it fails, the
 // error says how, and what it printed on stderr.
 func (Commands) Run(name string, args ...string) (string, error) {
 	cmd := exec.Command(name, args...)
-	cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
+	cmd.Env = append(os.Environ(), commandEnv...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {

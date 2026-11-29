@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/zadykian/ikeward/internal/files"
 )
 
 const rootLong = `Keep this server on an IKEv2 VPN, from the client profile that hwdsl2's
@@ -13,6 +15,14 @@ watchdog. Every packet goes to the server's own networks first, then to the
 remote network through the tunnel, then by the default route. A container's
 and a forwarded network's do too. While the tunnel is down, nothing for the
 remote network leaves.`
+
+// macOSRootLong is the root's help on macOS, where on and off switch the VPN by hand.
+const macOSRootLong = `Switch this Mac onto an IKEv2 VPN and off it by hand, from the client profile
+that hwdsl2's ikev2setup.sh makes: Homebrew's strongSwan, the remote network's
+DNS and the routing. on starts the VPN and off stops it: nothing starts it at
+boot. A range granted goes through the tunnel where it lies inside a floor. From
+on to off, a floor keeps its range off the uplink. A reboot removes the floors,
+and a longer route wins over one.`
 
 // run runs ikeward's command line on args, on sys.
 func run(args []string, sys system) error {
@@ -25,9 +35,13 @@ func run(args []string, sys system) error {
 // commandLine is ikeward's commands. cobra checks the root's arguments only when it runs, so the
 // root prints its help itself rather than leave it to cobra, which would take any argument.
 func commandLine(sys system) *cobra.Command {
+	long := rootLong
+	if sys.os == files.MacOS {
+		long = macOSRootLong
+	}
 	root := &cobra.Command{
 		Use:     "ikeward",
-		Long:    rootLong,
+		Long:    long,
 		Version: version,
 		Args:    noArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
@@ -45,8 +59,7 @@ func commandLine(sys system) *cobra.Command {
 		return usageError{err, command}
 	})
 	root.SetHelpCommand(newHelp())
-	root.AddCommand(newInstall(sys), newUninstall(sys), newStatus(sys), newWatchdog(sys),
-		newUpdown(sys), newRouting(sys))
+	root.AddCommand(commands(sys)...)
 	return root
 }
 

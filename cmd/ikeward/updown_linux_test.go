@@ -18,13 +18,18 @@ type fakeRoute struct {
 }
 
 // SetRoute records that updown routed dst through the tunnel's link.
-func (f *fakeRoute) SetRoute(dst netip.Prefix) error {
+func (f *fakeRoute) SetRoute(dst netip.Prefix, _ netip.Addr) error {
 	f.calls = append(f.calls, "route "+dst.String())
 	return f.err
 }
 
+// MoveRoute records that updown routed dst through the tunnel's link, which no address changes.
+func (f *fakeRoute) MoveRoute(dst netip.Prefix, _, _ netip.Addr) error {
+	return f.SetRoute(dst, netip.Addr{})
+}
+
 // RemoveRoute records that updown removed the route to dst.
-func (f *fakeRoute) RemoveRoute(dst netip.Prefix) error {
+func (f *fakeRoute) RemoveRoute(dst netip.Prefix, _ netip.Addr) error {
 	f.calls = append(f.calls, "unroute "+dst.String())
 	return f.err
 }

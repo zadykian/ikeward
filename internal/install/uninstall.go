@@ -10,32 +10,55 @@ import (
 	"github.com/zadykian/ikeward/internal/routing"
 )
 
-// records are ikeward's records that Record does not list, which uninstall removes too.
-var records = []string{LastRestart, Journal, Pending, routing.Learned}
-
 // Uninstall stops and disables strongSwan and the watchdog's timer, and stops a run of the
 // watchdog, where systemd has them, then the routing's service. It removes routing.NATTable, the
-// rules, files.Table's routes, the files Record lists, and records. Then it has systemd and
-// networkd drop them, and removes files.Link. The packages stay.
+// rules, files.Table's routes, the files the record lists, the other records, and the directories
+// ikeward owns. Then it has systemd and networkd drop them, and removes files.Link. The packages
+// stay. macOS has no systemd, networkd or routing of install's: there uninstall removes the files,
+// the records and the directories alone, once ikeward off has stopped charon.
 func (s System) Uninstall() error {
 	out := &printer{w: s.Out}
+	l, ok := layouts[s.OS]
+	if !ok {
+		return fmt.Errorf("cannot uninstall: no system %d", int(s.OS))
+	}
 	paths, err := s.record()
 	if errors.Is(err, fs.ErrNotExist) {
-		out.printf("Nothing to remove: there is no %s, which install writes\n", Record)
-		return out.err
+		return s.noRecord(out, l.record)
 	}
 	if err != nil {
 		return err
 	}
-	for _, p := range records {
+	for _, p := range l.records {
 		if _, _, err := s.Files.Read(p); !errors.Is(err, fs.ErrNotExist) {
 			paths = append(paths, p)
 		}
 	}
-	// strongSwan stops before its files go, closing the tunnel as it does, and the watchdog
-	// before it, which would otherwise start it again. disable does nothing to the static
-	// service, and --now stops it. The routing's service stops once strongSwan has; what it made
-	// stays until uninstall removes it.
+	if l.systemd {
+		if err := s.stop(out); err != nil {
+			return err
+		}
+	}
+	for _, p := range append(paths, l.record) {
+		if err := s.remove(out, p); err != nil {
+			return err
+		}
+	}
+	if err := s.removeDirs(out); err != nil {
+		return err
+	}
+	if l.systemd {
+		if err := s.drop(out); err != nil {
+			return err
+		}
+	}
+	return out.err
+}
+
+// stop stops strongSwan before its files go, closing the tunnel as it does, and the watchdog
+// before it, which would otherwise start it again. disable does nothing to the static service, and
+// --now stops it. The routing's service stops once strongSwan has; uninstall removes what it made.
+func (s System) stop(out *printer) error {
 	for _, units := range [][]string{s.units(Timer, Service, StrongSwan), s.units(routing.Unit)} {
 		if len(units) == 0 {
 			continue
@@ -46,25 +69,18 @@ func (s System) Uninstall() error {
 	}
 	// Once strongSwan has stopped, no updown sets the route again. Traffic to the remote
 	// network then leaves as on a server without ikeward.
-	if err := s.removeRouting(out); err != nil {
-		return err
-	}
-	for _, p := range append(paths, Record) {
-		if err := s.remove(out, p); err != nil {
-			return err
-		}
-	}
+	return s.removeRouting(out)
+}
+
+// drop has systemd and networkd drop the files that uninstall removed. Last, it removes files.Link,
+// as networkd removes no link as it reloads. Its routes go with it.
+func (s System) drop(out *printer) error {
 	for _, command := range [][]string{{"systemctl", "daemon-reload"}, {"networkctl", "reload"}} {
 		if err := s.run(out, command[0], command[1:]...); err != nil {
 			return err
 		}
 	}
-	// Last, once networkd no longer has its files, as it removes no link as it reloads. Its routes
-	// go with it.
-	if err := s.removeLink(out, files.Link); err != nil {
-		return err
-	}
-	return out.err
+	return s.removeLink(out, files.Link)
 }
 
 // units are those of names that systemd has, in their order: systemctl disables none where one is
@@ -165,4 +181,14 @@ func (s System) removeLink(out *printer, name string) error {
 	}
 	out.printf("Removed link %s\n", name)
 	return nil
+}
+
+// noRecord says that install left no record, and removes the directories, which outlive it where
+// install stopped before it wrote one, or uninstall failed after it removed one.
+func (s System) noRecord(out *printer, record string) error {
+	out.printf("Nothing to remove: there is no %s, which install writes\n", record)
+	if err := s.removeDirs(out); err != nil {
+		return err
+	}
+	return out.err
 }

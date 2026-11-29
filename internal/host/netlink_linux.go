@@ -148,8 +148,8 @@ func (Netlink) RemoveLink(name string) error {
 }
 
 // SetRoute routes dst through files.Link in files.Table, in place of any route there to dst of the
-// same metric, 0.
-func (Netlink) SetRoute(dst netip.Prefix) error {
+// same metric, 0. It needs no virtual address, as files.Link's name is fixed.
+func (Netlink) SetRoute(dst netip.Prefix, _ netip.Addr) error {
 	link, err := linkByName(files.Link)
 	if err != nil {
 		return fmt.Errorf("%s: %w", files.Link, err)
@@ -157,9 +157,15 @@ func (Netlink) SetRoute(dst netip.Prefix) error {
 	return netlink.RouteReplace(throughLink(link.Attrs().Index, dst))
 }
 
+// MoveRoute sets dst's route again, as files.Link's name is fixed and its route has no other
+// link to move from.
+func (n Netlink) MoveRoute(dst netip.Prefix, _, _ netip.Addr) error {
+	return n.SetRoute(dst, netip.Addr{})
+}
+
 // RemoveRoute removes the route to dst through files.Link from files.Table, where it exists. A
 // route of another type, as an unreachable one, or through another link, stays.
-func (Netlink) RemoveRoute(dst netip.Prefix) error {
+func (Netlink) RemoveRoute(dst netip.Prefix, _ netip.Addr) error {
 	link, err := linkByName(files.Link)
 	if errors.Is(err, errNoLink) {
 		return nil
@@ -259,17 +265,4 @@ func toRoutes(routes []netlink.Route, names map[int]string) []status.Route {
 			Metric: r.Priority})
 	}
 	return out
-}
-
-// prefix is n as a prefix, where n is one.
-func prefix(n *net.IPNet) (netip.Prefix, bool) {
-	if n == nil {
-		return netip.Prefix{}, false
-	}
-	addr, ok := netip.AddrFromSlice(n.IP)
-	ones, bits := n.Mask.Size()
-	if !ok || bits == 0 {
-		return netip.Prefix{}, false
-	}
-	return netip.PrefixFrom(addr.Unmap(), ones), true
 }

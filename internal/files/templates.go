@@ -232,7 +232,7 @@ WantedBy=multi-user.target
 // settingsText is SettingsFile, as ParseSettings reads it.
 const settingsText = `{{.Header}}
 # The remote network's values, which install's flags gave: --dns, each --domain,
-# --probe and each --floor. ikeward routing, status and the watchdog read them.
+# --probe and each --floor. {{.Readers}} read them.
 dns {{.Settings.DNS}}
 {{- range .Settings.Domains}}
 domain {{.}}

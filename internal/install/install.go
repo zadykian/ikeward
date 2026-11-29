@@ -5,7 +5,8 @@
 // networkd and strongSwan take them up, ikeward's routing before strongSwan, in the steps due
 // alone. Uninstall removes install's files again, the rules, files.Table's routes, the NAT table
 // and files.Link. Both reach the system through Files, Runner, Tables and Network, and install
-// reads Charon too. With DryRun, they print what they would change, and change nothing.
+// reads Charon too. With DryRun, they print what they would change, and change nothing. On macOS,
+// install needs Homebrew's strongSwan, installs no package and takes no step: it writes the files.
 package install
 
 import (
@@ -56,6 +57,14 @@ type Files interface {
 	Write(path string, data []byte, mode fs.FileMode) error
 	// Remove removes the file at path; where there is none, an error that wraps fs.ErrNotExist.
 	Remove(path string) error
+	// Dir returns the permission bits of the directory at path; where there is none, an error that
+	// wraps fs.ErrNotExist.
+	Dir(path string) (fs.FileMode, error)
+	// Mkdir makes the directory at path with mode, and sets the mode of one that exists.
+	Mkdir(path string, mode fs.FileMode) error
+	// RemoveDir removes the directory at path with what it holds; where there is none, it does
+	// nothing.
+	RemoveDir(path string) error
 }
 
 // Runner runs commands.
@@ -104,6 +113,14 @@ type Cert struct {
 	CA, Key bool
 }
 
+// Running is the VPN that runs as install writes, which takes up the files that changed: on
+// macOS, that of ikeward on.
+type Running interface {
+	// TakeUp takes up changed, the paths install wrote or removed, and settings. A dry run says
+	// what it would do.
+	TakeUp(ctx context.Context, changed []string, settings files.Settings, dryRun bool) error
+}
+
 // System is what install and uninstall change.
 type System struct {
 	Files   Files
@@ -111,6 +128,10 @@ type System struct {
 	Tables  Tables
 	Network Network
 	Charon  Charon
+	// Running is the VPN where it runs as install writes, or nil, as on Linux, where take does.
+	Running Running
+	// OS is the system, whose files and records install makes and uninstall removes.
+	OS files.OS
 	// Out is where they say what they do.
 	Out io.Writer
 	// DryRun has them say what they would do, and do nothing that changes the system.
@@ -137,11 +158,11 @@ func (p *printer) printf(format string, args ...any) {
 // due, which take them up. It returns whether it changed the system, or in a dry run would.
 func (s System) Install(ctx context.Context, p *profile.Profile, settings files.Settings) (
 	bool, error) {
-	generated, err := files.Generate(p, settings)
+	generated, err := files.Generate(s.OS, p, settings)
 	if err != nil {
 		return false, err
 	}
-	credentials, err := files.Credentials(p)
+	credentials, err := files.Credentials(s.OS, p)
 	if err != nil {
 		return false, err
 	}
@@ -149,6 +170,9 @@ func (s System) Install(ctx context.Context, p *profile.Profile, settings files.
 	out.printf("The profile gives:\n")
 	for _, line := range p.Summary() {
 		out.printf("  %s\n", line)
+	}
+	if err := s.needStrongSwan(); err != nil {
+		return false, err
 	}
 	missing := s.missing()
 	if len(missing) > 0 {
@@ -164,10 +188,18 @@ func (s System) Install(ctx context.Context, p *profile.Profile, settings files.
 	if err != nil {
 		return len(missing) > 0, err
 	}
+	dirs, err := s.dirsDue()
+	if err != nil {
+		return len(missing) > 0, err
+	}
 	plan := s.plan(newProbes(ctx, s, p, settings), u.changed(), owed)
-	changed := len(missing) > 0 || u.differs() || plan.due()
-	// Journal lists the steps before any file changes, so that a rerun takes them where this run
-	// stops half way.
+	changed := len(missing) > 0 || u.differs() || plan.due() || len(dirs) > 0
+	// The directories come first, to keep their modes whatever the files in them. Journal then
+	// lists the steps before any file changes, so that a rerun takes them where this run stops
+	// half way.
+	if err := s.makeDirs(out, dirs); err != nil {
+		return changed, err
+	}
 	if err := s.writeJournal(owed, plan); err != nil {
 		return changed, err
 	}
@@ -177,17 +209,28 @@ func (s System) Install(ctx context.Context, p *profile.Profile, settings files.
 	if err := s.take(out, plan); err != nil {
 		return changed, err
 	}
+	if err := s.takeUp(ctx, u.changed(), settings); err != nil {
+		return changed, err
+	}
 	if err := s.ended(owed, plan); err != nil {
 		return changed, err
 	}
 	return changed, out.err
 }
 
-// missing returns the packages of Packages that dpkg has not installed; one that dpkg-query does
-// not know is missing too.
+// takeUp hands Running, where there is one, changed and settings.
+func (s System) takeUp(ctx context.Context, changed []string, settings files.Settings) error {
+	if s.Running == nil {
+		return nil
+	}
+	return s.Running.TakeUp(ctx, changed, settings, s.DryRun)
+}
+
+// missing returns the packages of the system's that dpkg has not installed; one that dpkg-query
+// does not know is missing too. Linux's are Packages, and macOS has none.
 func (s System) missing() []string {
 	var missing []string
-	for _, name := range Packages {
+	for _, name := range s.layout().packages {
 		state, err := s.Runner.Run("dpkg-query", "--show", "--showformat=${db:Status-Status}",
 			name)
 		if err != nil || state != "installed" {

@@ -26,18 +26,23 @@ func (o owed) has(command []string) bool {
 func (s System) owed() (owed, error) {
 	var o owed
 	var err error
-	o.journal, o.inJournal, err = s.list(Journal, "a command of install's steps", isStep)
+	l := s.layout()
+	o.journal, o.inJournal, err = s.list(l.journal, "a command of install's steps", s.isStep)
 	if err != nil {
 		return owed{}, err
 	}
-	units, inPending, err := s.list(Pending, "a daemon install restarts", func(line string) bool {
-		return line == networkd || line == StrongSwan
-	})
-	if err != nil {
-		return owed{}, err
+	var units []string
+	var inPending bool
+	if l.pending != "" {
+		units, inPending, err = s.list(l.pending, "a daemon install restarts", func(line string) bool {
+			return line == networkd || line == StrongSwan
+		})
+		if err != nil {
+			return owed{}, err
+		}
 	}
 	o.lines, o.inPending = slices.Clone(o.journal), inPending
-	for _, st := range steps {
+	for _, st := range l.steps {
 		command := st.command
 		if inPending && st.restart != nil && slices.Contains(units, st.restart[len(st.restart)-1]) {
 			command = st.restart
@@ -49,9 +54,9 @@ func (s System) owed() (owed, error) {
 	return o, nil
 }
 
-// isStep is whether line is the command of a step of steps.
-func isStep(line string) bool {
-	return slices.ContainsFunc(steps, func(st step) bool {
+// isStep is whether line is the command of a step of the system's.
+func (s System) isStep(line string) bool {
+	return slices.ContainsFunc(s.layout().steps, func(st step) bool {
 		return line == strings.Join(st.command, " ") ||
 			st.restart != nil && line == strings.Join(st.restart, " ")
 	})
@@ -71,8 +76,9 @@ func (s System) writeJournal(o owed, p plan) error {
 	for _, line := range lines {
 		data.WriteString(line + "\n")
 	}
-	if err := s.Files.Write(Journal, data.Bytes(), 0o644); err != nil {
-		return fmt.Errorf("cannot write %s: %w", Journal, err)
+	name := s.layout().journal
+	if err := s.Files.Write(name, data.Bytes(), 0o644); err != nil {
+		return fmt.Errorf("cannot write %s: %w", name, err)
 	}
 	return nil
 }
@@ -83,8 +89,9 @@ func (s System) ended(o owed, p plan) error {
 	if s.DryRun {
 		return nil
 	}
-	for _, name := range []string{Journal, Pending} {
-		if name == Journal && !p.due() && !o.inJournal || name == Pending && !o.inPending {
+	l := s.layout()
+	for _, name := range []string{l.journal, l.pending} {
+		if name == l.journal && !p.due() && !o.inJournal || name == l.pending && !o.inPending {
 			continue
 		}
 		if err := s.Files.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {

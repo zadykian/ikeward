@@ -4,7 +4,8 @@ ikeward keeps a Linux server on an IKEv2 VPN, around the clock. From the client 
 hwdsl2's [ikev2setup.sh][ikev2] makes, it sets up strongSwan, the remote network's DNS, the routing
 and a watchdog. The server, its containers and each network it forwards then reach the remote
 network through the tunnel. The server's own networks come first, even inside the remote network's
-ranges. While the tunnel is down, nothing for the remote network leaves by the uplink.
+ranges. While the tunnel is down, nothing for the remote network leaves by the uplink. On a Mac,
+[`on` and `off`](#on-a-mac) switch the VPN by hand.
 
 It suits a server that needs a private network behind a VPN, as an office's or a lab's, for itself,
 its containers or its WireGuard peers. The VPN server logs clients in by certificate, as the
@@ -16,7 +17,9 @@ by [split tunneling][st]. The integration test runs a strongSwan server in its p
 - Linux on amd64 or arm64 with `apt-get`, systemd, and systemd-networkd and systemd-resolved
   running, as on Ubuntu Server. Debian needs the `systemd-resolved` package and networkd enabled.
   The integration test runs Ubuntu 26.04.
-- Root, and `curl` and `sha256sum` for the installer.
+- Or macOS on arm64, with Homebrew's strongSwan, untried until
+  [the trials on a Mac](docs/macos-trial.md) pass.
+- Root, and `curl` and `sha256sum` for the installer, or `shasum` on macOS.
 - The profile's `.p12` and `.sswan`, as [the profile](docs/profile.md) says.
 - A resolver inside the remote network's ranges, and the domains it answers for.
 
@@ -53,10 +56,33 @@ curl -fsSLO --proto '=https' --tlsv1.2 \
     less install.sh && sh install.sh
 ```
 
-`install.sh` downloads the binary for the machine, `ikeward-linux-amd64` or `ikeward-linux-arm64`,
-from the latest release, or from the one `IKEWARD_VERSION` names. It checks the binary against the
-release's `ikeward.sha256` and runs it for its version, then moves it to `/usr/local/sbin/ikeward`.
-Run again, it updates ikeward; then run `ikeward install` again, for what the new version changes.
+`install.sh` downloads the binary for the machine, `ikeward-linux-amd64`, `ikeward-linux-arm64` or
+`ikeward-darwin-arm64`, from the latest release, or from the one `IKEWARD_VERSION` names. It checks
+the binary against the release's `ikeward.sha256` and runs it for its version, then moves it to
+`/usr/local/sbin/ikeward`. Run again, it updates ikeward; then run `ikeward install` again, for
+what the new version changes.
+
+## On a Mac
+
+On macOS on arm64, ikeward runs Homebrew's strongSwan, which Homebrew installs as your user, never
+as root. Install it, then ikeward as above, from a root shell, as `sudo -s` opens. macOS puts
+`/usr/local/sbin` on no `PATH`, so each command names ikeward whole:
+
+```sh
+brew install strongswan
+sudo /usr/local/sbin/ikeward install --p12 vpnclient.p12 --sswan vpnclient.sswan \
+    --dns 10.88.0.53 --domain example.internal --floor 10.88.0.0/16
+sudo /usr/local/sbin/ikeward on          # sets the floors, starts charon, waits for status
+sudo /usr/local/sbin/ikeward status      # the checks; exits 5 where the VPN is off
+sudo /usr/local/sbin/ikeward off         # stops charon, removes the floors and names' files
+sudo /usr/local/sbin/ikeward uninstall   # off, then removes what install wrote
+```
+
+`install` takes the flags of [Set up](#set-up), and needs at least one `--floor`. It installs no
+package and does not start the VPN, but where the VPN is on, `install` starts charon again to take
+up a change of its files. Nothing starts the VPN at boot, and no watchdog runs: `on` starts it, and
+`off` stops it. A range the VPN server grants outside every `--floor` is refused.
+[ikeward on a Mac](docs/macos.md) says what it writes, and what stays until `off`.
 
 ## Set up
 
@@ -141,6 +167,9 @@ takes the default route. ikeward itself stays, until `rm /usr/local/sbin/ikeward
 - [The routing and the NAT rule](docs/nat.md): the order, `updown`'s routes and the ranges it
   learns, the floors, the NAT rule, forwarded networks and the firewall, and setting them again.
 - [The profile](docs/profile.md): its files, what ikeward reads of them, and what it refuses.
+- [ikeward on a Mac](docs/macos.md): root's and Homebrew's files, the floors and the grants, what
+  stays until `off`, one certificate on two machines, and the menu bar's switch.
+- [The trials on a Mac](docs/macos-trial.md): how to try ikeward on a Mac.
 - [Building and testing](docs/development.md): the commands, the installer's and integration tests.
 - [The checks](docs/checks.md): what `make lint` checks, and how a finding is settled.
 - [Maintaining](docs/maintaining.md): landing pull requests, releases, and a fork's pull request.

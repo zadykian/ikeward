@@ -12,8 +12,8 @@ signs. GitHub closes its linked issues and deletes its branch. A pull request th
 `.github/workflows` lands like any other.
 
 `main`'s ruleset allows the merge method alone, and requires signed commits and every conversation
-resolved. It requires CI's `check`, `integration`, `lint` and `pr-text` jobs to have passed on a
-pull request, and its branch up to date with `main`. So a merge's tree is the tree CI checked.
+resolved. It requires CI's `check`, `integration`, `lint`, `macos` and `pr-text` jobs to have
+passed on a pull request, and its branch up to date with `main`. So a merge's tree is the tree CI checked.
 
 `/flow:land` lands a stack of pull requests, the bottom first, by the steps of the
 [land](https://github.com/zadykian/toolkit/blob/main/skills/land/SKILL.md) skill. A stack lands by
@@ -81,10 +81,13 @@ A tag `vX.Y.Z` on `main` publishes a release (`.github/workflows/release.yml`). 
 leading zero in a number, as `v01.2.3`, which `install.sh` would refuse, fails it before anything
 runs. So does a tag on a commit that is not on `main`.
 
-`make check` runs on the tagged commit, then `make build VERSION=X.Y.Z` and `make notices`. The
-release gets `ikeward-linux-amd64`, `ikeward-linux-arm64`, `ikeward.sha256`, `install.sh` and
-`third-party-notices.txt`, with notes GitHub writes from the pull requests. denycheck reads each,
-and the notes, before anything is published. GitHub marks it the latest release, which
+`make check` runs on the tagged commit, then `make build VERSION=X.Y.Z` and `make notices`, kept
+as the run's artifact `dist`. On macOS on arm64, `install.sh` installs that build, served on
+localhost through `IKEWARD_RELEASES_URL`, and the binary must say the tag's version. Only then does
+the release get the same files: `ikeward-linux-amd64`, `ikeward-linux-arm64`,
+`ikeward-darwin-arm64`, `ikeward.sha256`, `install.sh` and `third-party-notices.txt`. GitHub writes
+the notes from the pull requests. denycheck reads each file, and the notes, before anything is
+published. GitHub marks it the latest release, which
 `install.sh` installs by default. The integration test ran in the tagged commit's pull request,
 and does not run again.
 

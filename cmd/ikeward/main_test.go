@@ -3,10 +3,13 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/zadykian/ikeward/internal/files"
 )
 
 func TestVersion(t *testing.T) {
@@ -58,24 +61,51 @@ func TestBinary(t *testing.T) {
 	}
 }
 
+// rootHelp is what the root's help holds on each system: its usage and the version's flag.
+var rootHelp = []string{"\n  ikeward [flags]\n", "\n  -v, --version "}
+
 func TestHelp(t *testing.T) {
-	for _, args := range [][]string{nil, {"--help"}, {"-h"}, {"help"}} {
-		var out bytes.Buffer
-		if err := run(args, system{stdout: &out}); err != nil {
-			t.Fatalf("%q: %v", args, err)
-		}
-		help := out.String()
-		if !strings.HasPrefix(help, rootLong+"\n") {
-			t.Errorf("%q: the help does not start with the root's text:\n%s", args, help)
-		}
-		for _, want := range []string{"\n  ikeward [flags]\n", "\n  -v, --version ",
-			"\n  install     ", "\n  routing     ", "\n  status      ", "\n  uninstall   ",
-			"\n  updown      ", "\n  watchdog    "} {
-			if !strings.Contains(help, want) {
-				t.Errorf("%q: the help has no %q:\n%s", args, want, help)
-			}
+	for _, args := range [][]string{nil, {"--help"}, {"-h"}} {
+		for _, fault := range helpFaults(args, rootHelp) {
+			t.Error(fault)
 		}
 	}
+}
+
+// On macOS, the root's help speaks of a Mac, switched by on and off, and not of this server. It
+// does not promise that nothing leaves by the uplink: a reboot removes the floors.
+func TestMacOSHelp(t *testing.T) {
+	var out bytes.Buffer
+	if err := run([]string{"--help"}, system{os: files.MacOS, stdout: &out}); err != nil {
+		t.Fatal(err)
+	}
+	if help := out.String(); !strings.HasPrefix(help, macOSRootLong+"\n") ||
+		strings.Contains(help, "this server") ||
+		!strings.Contains(help, "A reboot removes the floors") {
+		t.Errorf("the help does not start with macOS's text, names this server, or leaves out "+
+			"that a reboot removes the floors:\n%s", help)
+	}
+}
+
+// helpFaults runs ikeward with args, and says where what it prints is not the root's help: one
+// that starts with the root's text and holds each of wants.
+func helpFaults(args, wants []string) []string {
+	var out bytes.Buffer
+	if err := run(args, system{stdout: &out}); err != nil {
+		return []string{fmt.Sprintf("%q: %v", args, err)}
+	}
+	help := out.String()
+	var faults []string
+	if !strings.HasPrefix(help, rootLong+"\n") {
+		faults = append(faults,
+			fmt.Sprintf("%q: the help does not start with the root's text:\n%s", args, help))
+	}
+	for _, want := range wants {
+		if !strings.Contains(help, want) {
+			faults = append(faults, fmt.Sprintf("%q: the help has no %q:\n%s", args, want, help))
+		}
+	}
+	return faults
 }
 
 func TestMistakes(t *testing.T) {
@@ -89,58 +119,36 @@ func TestMistakes(t *testing.T) {
 		{[]string{"completion"}, `unknown command "completion" for "ikeward" (see ikeward --help)`},
 		{[]string{"completion", "bash"},
 			`unknown command "completion" for "ikeward" (see ikeward --help)`},
-		{[]string{"install"},
-			"install needs --p12 FILE and --sswan FILE (see ikeward install --help)"},
-		{[]string{"install", "--p12", "x.p12"},
-			"install needs --p12 FILE and --sswan FILE (see ikeward install --help)"},
-		{[]string{"install", "--p12"}, "flag needs an argument: --p12 (see ikeward install --help)"},
-		{[]string{"install", "--profile", "x.zip"},
-			"unknown flag: --profile (see ikeward install --help)"},
-		{[]string{"install", "--p12", "x.p12", "--sswan", "x.sswan", "y"},
-			`unknown command "y" for "ikeward install" (see ikeward install --help)`},
-		{[]string{"install", "--nope"}, "unknown flag: --nope (see ikeward install --help)"},
-		{[]string{"uninstall", "--p12", "x.p12"},
-			"unknown flag: --p12 (see ikeward uninstall --help)"},
-		{[]string{"help", "nope"}, `unknown help topic "nope" (see ikeward help --help)`},
-		{[]string{"help", "install", "y"},
-			`unknown help topic "install y" (see ikeward help --help)`},
-		{[]string{"uninstall", "y"},
-			`unknown command "y" for "ikeward uninstall" (see ikeward uninstall --help)`},
-		{[]string{"status", "y"},
-			`unknown command "y" for "ikeward status" (see ikeward status --help)`},
-		{[]string{"status", "--dry-run"},
-			"unknown flag: --dry-run (see ikeward status --help)"},
-		{[]string{"watchdog", "now"},
-			`unknown command "now" for "ikeward watchdog" (see ikeward watchdog --help)`},
-		{[]string{"watchdog", "--dry-run"},
-			"unknown flag: --dry-run (see ikeward watchdog --help)"},
-		{[]string{"updown", "up-client"},
-			`unknown command "up-client" for "ikeward updown" (see ikeward updown --help)`},
-		{[]string{"updown", "--dry-run"},
-			"unknown flag: --dry-run (see ikeward updown --help)"},
-		{[]string{"routing", "now"},
-			`unknown command "now" for "ikeward routing" (see ikeward routing --help)`},
-		{[]string{"routing", "--remove"}, "unknown flag: --remove (see ikeward routing --help)"},
 	} {
-		var out bytes.Buffer
-		err := run(test.args, system{stdout: &out})
-		if err == nil {
-			t.Errorf("%q succeeded, printing %q", test.args, out.String())
-			continue
-		}
-		if got := err.Error(); got != test.want {
-			t.Errorf("%q: %q, want %q", test.args, got, test.want)
-		}
-		if got := exitStatus(err); got != 2 {
-			t.Errorf("%q: exit status %d, want 2", test.args, got)
-		}
-		if out.Len() > 0 {
-			t.Errorf("%q printed %q", test.args, out.String())
+		for _, fault := range mistakeFaults(test.args, test.want) {
+			t.Error(fault)
 		}
 	}
 }
 
-// Each error has its exit status, and main prints each but a changedError, which is no failure.
+// mistakeFaults runs ikeward with args, a mistake on the command line, and says where it does not
+// fail as one: with want, exit status 2, and nothing printed.
+func mistakeFaults(args []string, want string) []string {
+	var out bytes.Buffer
+	err := run(args, system{stdout: &out})
+	if err == nil {
+		return []string{fmt.Sprintf("%q succeeded, printing %q", args, out.String())}
+	}
+	var faults []string
+	if got := err.Error(); got != want {
+		faults = append(faults, fmt.Sprintf("%q: %q, want %q", args, got, want))
+	}
+	if got := exitStatus(err); got != 2 {
+		faults = append(faults, fmt.Sprintf("%q: exit status %d, want 2", args, got))
+	}
+	if out.Len() > 0 {
+		faults = append(faults, fmt.Sprintf("%q printed %q", args, out.String()))
+	}
+	return faults
+}
+
+// Each error has its exit status, and main prints each but a changedError and an offError, which
+// are no failures.
 func TestExitStatus(t *testing.T) {
 	for _, test := range []struct {
 		err     error
@@ -152,39 +160,13 @@ func TestExitStatus(t *testing.T) {
 			"ikeward: mistaken (see ikeward --help)\n"},
 		{watchdogError{errors.New("cannot restart")}, 3, "ikeward: cannot restart\n"},
 		{changedError{}, 4, ""},
+		{offError{}, 5, ""},
 	} {
 		if got := exitStatus(test.err); got != test.status {
 			t.Errorf("%v: exit status %d, want %d", test.err, got, test.status)
 		}
 		if got := message(test.err); got != test.message {
 			t.Errorf("%v: main prints %q, want %q", test.err, got, test.message)
-		}
-	}
-}
-
-func TestCommandHelp(t *testing.T) {
-	for _, test := range []struct {
-		args []string
-		long string
-	}{
-		{[]string{"install", "--help"}, installLong},
-		{[]string{"help", "install"}, installLong},
-		{[]string{"uninstall", "-h"}, uninstallLong},
-		{[]string{"status", "--help"}, statusLong},
-		{[]string{"help", "status"}, statusLong},
-		{[]string{"watchdog", "--help"}, watchdogLong},
-		{[]string{"help", "watchdog"}, watchdogLong},
-		{[]string{"updown", "--help"}, updownLong},
-		{[]string{"help", "updown"}, updownLong},
-		{[]string{"routing", "--help"}, routingLong},
-		{[]string{"help", "routing"}, routingLong},
-	} {
-		var out bytes.Buffer
-		if err := run(test.args, system{stdout: &out}); err != nil {
-			t.Fatalf("%q: %v", test.args, err)
-		}
-		if !strings.HasPrefix(out.String(), test.long+"\n") {
-			t.Errorf("%q: the help does not start with the command's text:\n%s", test.args, out.String())
 		}
 	}
 }

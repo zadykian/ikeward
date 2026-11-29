@@ -27,3 +27,35 @@ func TestRefusal(t *testing.T) {
 		t.Errorf("a mapped server's address: %q, want %q", got, holds)
 	}
 }
+
+// Halves are a prefix's two halves, one bit longer, of its network. A /32 has none.
+func TestHalves(t *testing.T) {
+	for p, want := range map[string][2]string{
+		"192.0.2.0/24":  {"192.0.2.0/25", "192.0.2.128/25"},
+		"192.0.2.77/24": {"192.0.2.0/25", "192.0.2.128/25"},
+		"10.0.0.0/8":    {"10.0.0.0/9", "10.128.0.0/9"},
+		"10.88.0.0/16":  {"10.88.0.0/17", "10.88.128.0/17"},
+		"10.1.2.2/31":   {"10.1.2.2/32", "10.1.2.3/32"},
+		"10.1.2.3/32":   {},
+	} {
+		lo, hi, ok := Halves(netip.MustParsePrefix(p))
+		if got := [2]string{lo.String(), hi.String()}; ok != (want[0] != "") || ok && got != want {
+			t.Errorf("%s: %s, %v; want %s", p, got, ok, want)
+		}
+	}
+}
+
+// macOS takes a floor that has halves, and refuses a /32, naming the /31 that holds it.
+func TestMacOSFloorRefusal(t *testing.T) {
+	for floor, want := range map[string]string{
+		"10.0.0.0/8": "", "192.0.2.0/24": "", "10.1.2.2/31": "",
+		"10.1.2.3/32": "a /32 has no halves in macOS's one table, so a grant's route would " +
+			"replace it: give its /31, 10.1.2.2/31",
+		"192.0.2.0/32": "a /32 has no halves in macOS's one table, so a grant's route would " +
+			"replace it: give its /31, 192.0.2.0/31",
+	} {
+		if got := MacOSFloorRefusal(netip.MustParsePrefix(floor)); got != want {
+			t.Errorf("%s: %q, want %q", floor, got, want)
+		}
+	}
+}

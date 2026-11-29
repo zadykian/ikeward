@@ -8,6 +8,7 @@ import (
 	"github.com/zadykian/ikeward/internal/routing"
 )
 
+// uninstallLong is uninstall's help on Linux.
 const uninstallLong = `Remove what install wrote, as root: stop and disable strongSwan and the
 watchdog's timer, and stop a run of the watchdog, where systemd has them,
 then the routing's unit, ` + routing.Unit + `. Remove the nftables table
@@ -28,17 +29,21 @@ as it reads them only as it starts.
 // newUninstall is ikeward uninstall.
 func newUninstall(sys system) *cobra.Command {
 	var dryRun bool
+	long := uninstallLong
+	if sys.os == files.MacOS {
+		long = macOSUninstallLong
+	}
 	command := &cobra.Command{
 		Use:                   "uninstall [--dry-run]",
 		Short:                 "Remove what install wrote",
-		Long:                  uninstallLong,
+		Long:                  long,
 		Args:                  noArgs,
 		DisableFlagsInUseLine: true,
 		RunE: func(command *cobra.Command, _ []string) error {
 			if err := sys.asRoot("uninstall", changesSettings); err != nil {
 				return err
 			}
-			return sys.installer(command, dryRun).Uninstall()
+			return sys.uninstall(command, dryRun)
 		},
 	}
 	command.Flags().BoolVar(&dryRun, "dry-run", false, "print the changes, and change nothing")

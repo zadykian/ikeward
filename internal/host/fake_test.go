@@ -3,154 +3,19 @@ package host
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
+	"fmt"
 	"io"
+	"maps"
 	"net"
+	"net/netip"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
-	"github.com/google/nftables"
-	"github.com/mdlayher/netlink"
-	"github.com/mdlayher/netlink/nltest"
 	"github.com/strongswan/govici/vici"
-	"golang.org/x/sys/unix"
 )
-
-// kernel answers nftables' requests in the kernel's place. It records each batch sent to it, and
-// acks each message, or answers the batch with errno, or fails the socket with err. It records each
-// request that reads too, and answers it from lists, by the nftables message the request sends,
-// with the objects it lists. A message that lists lacks answers ENOENT, as for a missing table.
-type kernel struct {
-	batches [][]netlink.Message
-	reads   []netlink.Message
-	lists   map[int][]netlink.Message
-	errno   unix.Errno
-	err     error
-}
-
-func (k *kernel) answer(req []netlink.Message) ([]netlink.Message, error) {
-	// A receive with nothing sent, after the acks: nothing more comes.
-	if len(req) == 0 {
-		return nil, nil
-	}
-	if req[0].Header.Type != unix.NFNL_MSG_BATCH_BEGIN {
-		return k.list(req[0])
-	}
-	k.batches = append(k.batches, req)
-	switch {
-	case k.err != nil:
-		return nil, k.err
-	case k.errno != 0:
-		return nltest.Error(int(k.errno), req[1:])
-	}
-	var acks []netlink.Message
-	for _, m := range req {
-		if m.Header.Flags&netlink.Acknowledge != 0 {
-			acks = append(acks, netlink.Message{
-				Header: netlink.Header{Type: netlink.Error, Sequence: m.Header.Sequence,
-					PID: m.Header.PID},
-				Data: make([]byte, 4),
-			})
-		}
-	}
-	return acks, nil
-}
-
-// list answers req, a request that reads, from k.lists. A dump's answer ends with a message that
-// marks its end, as the kernel's does.
-func (k *kernel) list(req netlink.Message) ([]netlink.Message, error) {
-	k.reads = append(k.reads, req)
-	listed, ok := k.lists[int(req.Header.Type&0xff)]
-	switch {
-	case k.err != nil:
-		return nil, k.err
-	case k.errno != 0:
-		return nltest.Error(int(k.errno), []netlink.Message{req})
-	case !ok:
-		return nltest.Error(int(unix.ENOENT), []netlink.Message{req})
-	}
-	var out []netlink.Message
-	for _, m := range listed {
-		m.Header.Sequence = req.Header.Sequence
-		out = append(out, m)
-	}
-	if req.Header.Flags&netlink.Dump == 0 {
-		return out, nil
-	}
-	out = append(out, netlink.Message{Header: netlink.Header{Type: netlink.Done,
-		Sequence: req.Header.Sequence}})
-	for i := range out {
-		out[i].Header.Flags |= netlink.Multi
-	}
-	return out, nil
-}
-
-// nat is NAT on k.
-func (k *kernel) nat() NAT {
-	return NAT{options: []nftables.ConnOption{nftables.WithTestDial(k.answer)},
-		dial: func() (*netlink.Conn, error) { return nltest.Dial(k.answer), nil }}
-}
-
-// nft is the netlink message type that nftables' message msg has.
-func nft(msg int) netlink.HeaderType {
-	return netlink.HeaderType(unix.NFNL_SUBSYS_NFTABLES<<8 | msg)
-}
-
-// types are the messages' types.
-func types(batch []netlink.Message) []netlink.HeaderType {
-	var out []netlink.HeaderType
-	for _, m := range batch {
-		out = append(out, m.Header.Type)
-	}
-	return out
-}
-
-// attribute is an attribute of a message: its type, the nested flag dropped, and its data.
-type attribute struct {
-	kind uint16
-	data []byte
-}
-
-// attributes are the attributes in data, in order.
-func attributes(t *testing.T, data []byte) []attribute {
-	t.Helper()
-	decoder, err := netlink.NewAttributeDecoder(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out []attribute
-	for decoder.Next() {
-		out = append(out, attribute{decoder.Type(), decoder.Bytes()})
-	}
-	if err := decoder.Err(); err != nil {
-		t.Fatal(err)
-	}
-	return out
-}
-
-// get is the data of the attribute of kind in attrs, where there is one.
-func get(t *testing.T, attrs []attribute, kind uint16) []byte {
-	t.Helper()
-	for _, a := range attrs {
-		if a.kind == kind {
-			return a.data
-		}
-	}
-	t.Fatalf("no attribute %d in %v", kind, attrs)
-	return nil
-}
-
-// body is the attributes of an nftables message, past its family header, whose family must be
-// IPv4's.
-func body(t *testing.T, m netlink.Message) []attribute {
-	t.Helper()
-	if family := m.Data[0]; family != unix.NFPROTO_IPV4 {
-		t.Errorf("message %v is of family %d, want IPv4's", m.Header.Type, family)
-	}
-	return attributes(t, m.Data[4:])
-}
-
-// name is s as nftables sends a name.
-func name(s string) []byte { return append([]byte(s), 0) }
 
 // VICI's packet types and message elements, as strongSwan's src/libcharon/plugins/vici/README.md
 // gives them.
@@ -219,7 +84,14 @@ func packet(kind byte, name string, body []byte) []byte {
 func fakeCharon(t *testing.T, events []*vici.Message,
 	response *vici.Message) (string, <-chan []byte) {
 	t.Helper()
-	socket := filepath.Join(t.TempDir(), "charon.vici")
+	// macOS caps a socket's path at 104 bytes, which a directory of t.TempDir passes under its
+	// long TMPDIR. One under /tmp keeps the path short.
+	dir, err := os.MkdirTemp("/tmp", "vici") //nolint:usetesting // its path fits a socket on macOS
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) }) //nolint:errcheck // the test is over
+	socket := filepath.Join(dir, "charon.vici")
 	listener, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)
@@ -279,4 +151,137 @@ func message(t *testing.T, pairs ...any) *vici.Message {
 		}
 	}
 	return m
+}
+
+// tableEntry is a route of fakeRouteCmd's table: through link, by gateway where it has one.
+type tableEntry struct {
+	gateway, link string
+	reject        bool
+}
+
+// fakeRouteCmd is route(8) over one table, as XNU holds it: one route to a prefix at most, and the
+// routes through a utun dropped as the utun ends. get with -net answers a prefix's own route
+// alone, and with -host the longest that holds the address. Its links are a utun that holds vip,
+// until it ends, and one that holds newVIP. It runs /sbin/route alone, records the commands that
+// change the table as route, and fails each that errs names.
+type fakeRouteCmd struct {
+	table   map[netip.Prefix]tableEntry
+	ended   bool
+	errs    map[string]error
+	changed []string
+}
+
+// vip is the virtual address that utun4 holds, and newVIP the one that utun5 holds.
+var vip, newVIP = netip.MustParseAddr("203.0.113.130"), netip.MustParseAddr("203.0.113.132")
+
+// errNotInTable is route(8)'s error where the table holds no such route, as Commands returns it.
+var errNotInTable = errors.New("exit status 1: route: writing to routing socket: not in table")
+
+// newRouteCmd is route(8) over a table that holds a default route by en0, and routes.
+func newRouteCmd(routes map[string]tableEntry) *fakeRouteCmd {
+	f := &fakeRouteCmd{table: map[netip.Prefix]tableEntry{
+		netip.MustParsePrefix("0.0.0.0/0"): {gateway: "192.168.1.1", link: "en0"}}}
+	for p, e := range routes {
+		f.table[netip.MustParsePrefix(p)] = e
+	}
+	return f
+}
+
+// routeTable is a RouteTable on f, and on its links.
+func (f *fakeRouteCmd) routeTable() RouteTable {
+	return RouteTable{Runner: f, Utuns: Utuns{list: f.links}}
+}
+
+func (f *fakeRouteCmd) links() ([]linkAddrs, error) {
+	links := []linkAddrs{{"utun5", []netip.Prefix{netip.PrefixFrom(newVIP, 32)}}}
+	if !f.ended {
+		links = append(links, linkAddrs{"utun4", []netip.Prefix{netip.PrefixFrom(vip, 32)}})
+	}
+	return links, nil
+}
+
+// end ends utun4, and XNU drops the routes through it.
+func (f *fakeRouteCmd) end() {
+	f.ended = true
+	maps.DeleteFunc(f.table, func(_ netip.Prefix, e tableEntry) bool { return e.link == "utun4" })
+}
+
+func (f *fakeRouteCmd) Run(name string, args ...string) (string, error) {
+	command := strings.Join(append([]string{"route"}, args...), " ")
+	if err := f.errs[command]; err != nil {
+		return "", err
+	}
+	if len(args) < 5 || name != routeProgram || args[0] != "-n" || args[2] != "-inet" {
+		return "", fmt.Errorf("unknown command %s", command)
+	}
+	p, err := netip.ParsePrefix(args[4])
+	if args[3] == "-host" {
+		p, err = netip.ParsePrefix(args[4] + "/32")
+	}
+	if err != nil {
+		return "", err
+	}
+	if args[1] == "get" {
+		return f.get(p, args[3] == "-host")
+	}
+	f.changed = append(f.changed, command)
+	_, exists := f.table[p]
+	switch more := strings.Join(args[5:], " "); {
+	case args[1] == "delete" && exists:
+		delete(f.table, p)
+	case args[1] == "delete":
+		return "", errNotInTable
+	case exists:
+		return "", errors.New("exit status 1: route: writing to routing socket: File exists")
+	case more == "127.0.0.1 -reject":
+		f.table[p] = tableEntry{gateway: "127.0.0.1", link: "lo0", reject: true}
+	case strings.HasPrefix(more, "-interface "):
+		f.table[p] = tableEntry{link: strings.TrimPrefix(more, "-interface ")}
+	default:
+		return "", fmt.Errorf("unknown command %s", command)
+	}
+	return "", nil
+}
+
+// get prints the route to p as route get does, or fails as where there is none. With -host, it
+// prints the longest that holds p's address.
+func (f *fakeRouteCmd) get(p netip.Prefix, host bool) (string, error) {
+	dst, ok := p, false
+	if _, ok = f.table[p]; !ok && host {
+		for q := range f.table {
+			if q.Contains(p.Addr()) && (!ok || q.Bits() > dst.Bits()) {
+				dst, ok = q, true
+			}
+		}
+	}
+	if !ok {
+		return "", errNotInTable
+	}
+	return printRoute(p.Addr(), dst, f.table[dst]), nil
+}
+
+// printRoute is route get's output for to, whose route goes to dst as e says.
+func printRoute(to netip.Addr, dst netip.Prefix, e tableEntry) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "   route to: %s\n", to)
+	flags := "UP,DONE,STATIC"
+	switch dst.Bits() {
+	case 0:
+		b.WriteString("destination: default\n       mask: default\n")
+	case 32:
+		fmt.Fprintf(&b, "destination: %s\n", dst.Addr())
+		flags += ",HOST"
+	default:
+		fmt.Fprintf(&b, "destination: %s\n       mask: %s\n", dst.Addr(),
+			net.IP(net.CIDRMask(dst.Bits(), 32)))
+	}
+	if e.gateway != "" {
+		fmt.Fprintf(&b, "    gateway: %s\n", e.gateway)
+		flags += ",GATEWAY"
+	}
+	if e.reject {
+		flags += ",REJECT"
+	}
+	fmt.Fprintf(&b, "  interface: %s\n      flags: <%s>\n", e.link, flags)
+	return b.String()
 }

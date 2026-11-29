@@ -12,6 +12,10 @@
 //   - the watchdog's service, which runs ikeward watchdog, and its timer;
 //   - ikeward routing's service, and the file in networkd.conf.d;
 //   - SettingsFile, the remote network's values, which install's flags give.
+//
+// On macOS, the files are root's, under MacOSDir, in place of Homebrew's. They are a whole
+// strongswan.conf, a swanctl.conf, the connection without Link, launchd's job of charon, and
+// MacOSSettings, which lies under MacOSRecords.
 package files
 
 import (
@@ -60,6 +64,17 @@ const (
 	StrongSwan = "strongswan.service"
 )
 
+// OS is a system whose files Generate and Credentials return. Its zero value is none.
+type OS int
+
+// The systems, each with a set of files of its own.
+const (
+	// Linux is a server's: the packaged strongSwan with ikeward's drop-in, and systemd's units.
+	Linux OS = iota + 1
+	// MacOS is a Mac's: Homebrew's strongSwan with ikeward's own files, and launchd's job.
+	MacOS
+)
+
 // File is a file that install writes.
 type File struct {
 	// Path is where the file goes, an absolute path.
@@ -73,19 +88,27 @@ type File struct {
 // fields are what the templates read: the constants above, the settings, and the profile's values
 // for the connection. They are copies, so that no template can reach the profile's private key.
 type fields struct {
-	Header, Binary, Connection, CACert, Link, LinkULA, Watchdog, Routing, SettingsFile string
-	Name, Server, RemoteID, LocalID, IKEProposals, ESPProposals                        string
-	Table, Port, InterfaceID                                                           int
-	Settings                                                                           Settings
+	Header, Note, Binary, Connection, CACert, Link, LinkULA, Watchdog, Routing string
+	SettingsFile, Readers, Conf, Socket, Label, Charon, Plugins                string
+	Name, Server, RemoteID, LocalID, IKEProposals, ESPProposals                string
+	Table, Port, InterfaceID                                                   int
+	Settings                                                                   Settings
 }
 
-// header starts each file, which install writes again where it differs.
-const header = "# Written by ikeward install, which rewrites it: change ikeward, not this file."
+// note says that install writes the file again where it differs. header starts each file with
+// it, and a property list takes it as a comment of XML.
+const (
+	note   = "Written by ikeward install, which rewrites it: change ikeward, not this file."
+	header = "# " + note
+)
 
-// Generate returns the files for the profile p and the settings s, in a fixed order. The
-// connection comes first, then the strongSwan drop-in, networkd's files, the watchdog's units, the
-// routing's and SettingsFile. Settings that Check refuses fail it.
-func Generate(p *profile.Profile, s Settings) ([]File, error) {
+// Generate returns the files of the system sys for the profile p and the settings s, in the fixed
+// order of that system's list. Settings that Check refuses fail it.
+func Generate(sys OS, p *profile.Profile, s Settings) ([]File, error) {
+	set, err := sys.set()
+	if err != nil {
+		return nil, fmt.Errorf("cannot generate the files: %w", err)
+	}
 	if p == nil {
 		return nil, errors.New("cannot generate the files: no profile")
 	}
@@ -93,14 +116,20 @@ func Generate(p *profile.Profile, s Settings) ([]File, error) {
 		return nil, fmt.Errorf("cannot generate the files: %w", err)
 	}
 	in := fields{
-		Header: header, Binary: Binary, Connection: Connection, CACert: CACert, Link: Link,
-		LinkULA: LinkULA, Watchdog: Watchdog, Routing: Routing, SettingsFile: SettingsFile,
+		Header: header, Note: note, Binary: Binary, Connection: Connection, CACert: CACert,
+		Link: Link, LinkULA: LinkULA, Watchdog: Watchdog, Routing: Routing,
+		SettingsFile: SettingsFile, Readers: "ikeward routing, status and the watchdog",
+		Conf: MacOSConf, Socket: MacOSSocket, Label: MacOSLabel,
+		Charon: MacOSCharon, Plugins: macOSPlugins,
 		Name: p.Name, Server: p.Server, RemoteID: p.RemoteID, LocalID: p.LocalID,
 		IKEProposals: p.IKEProposals, ESPProposals: p.ESPProposals,
 		Table: Table, Port: p.Port, InterfaceID: InterfaceID, Settings: s,
 	}
-	files := make([]File, 0, len(templates))
-	for _, t := range templates {
+	if sys == MacOS {
+		in.SettingsFile, in.Readers = MacOSSettings, "ikeward on, status and updown"
+	}
+	files := make([]File, 0, len(set))
+	for _, t := range set {
 		var out bytes.Buffer
 		if err := t.Execute(&out, in); err != nil {
 			return nil, fmt.Errorf("cannot generate %s: %w", t.Name(), err)
@@ -110,26 +139,43 @@ func Generate(p *profile.Profile, s Settings) ([]File, error) {
 	return files, nil
 }
 
-// templates are the files, each named by its path, in the order Generate returns them.
-var templates = func() []*template.Template {
+// set returns the files of sys, each named by its path, in the order Generate returns them.
+func (sys OS) set() ([]*template.Template, error) {
+	switch sys {
+	case Linux:
+		return templates, nil
+	case MacOS:
+		return macOSTemplates, nil
+	}
+	return nil, fmt.Errorf("no system %d", int(sys))
+}
+
+// templates are Linux's files.
+var templates = parse([]source{
+	{"/etc/swanctl/conf.d/" + Connection + ".conf", connectionText},
+	{"/etc/strongswan.d/zz-ikeward.conf", dropInText},
+	{"/etc/systemd/network/25-" + Link + ".netdev", netdevText},
+	{"/etc/systemd/network/25-" + Link + ".network", networkText},
+	{"/etc/systemd/networkd.conf.d/10-keep-vpn-routing.conf", keepRoutingText},
+	{"/etc/systemd/system/" + Watchdog + ".service", serviceText},
+	{"/etc/systemd/system/" + Watchdog + ".timer", timerText},
+	{"/etc/systemd/system/" + Routing + ".service", routingText},
+	{SettingsFile, settingsText},
+})
+
+// source is a file's path and its template's text.
+type source struct{ path, text string }
+
+// parse parses each source into a template named by its path, in order.
+func parse(sources []source) []*template.Template {
 	funcs := template.FuncMap{"value": value, "join": strings.Join}
-	var parsed []*template.Template
-	for _, f := range []struct{ path, text string }{
-		{"/etc/swanctl/conf.d/" + Connection + ".conf", connectionText},
-		{"/etc/strongswan.d/zz-ikeward.conf", dropInText},
-		{"/etc/systemd/network/25-" + Link + ".netdev", netdevText},
-		{"/etc/systemd/network/25-" + Link + ".network", networkText},
-		{"/etc/systemd/networkd.conf.d/10-keep-vpn-routing.conf", keepRoutingText},
-		{"/etc/systemd/system/" + Watchdog + ".service", serviceText},
-		{"/etc/systemd/system/" + Watchdog + ".timer", timerText},
-		{"/etc/systemd/system/" + Routing + ".service", routingText},
-		{SettingsFile, settingsText},
-	} {
+	parsed := make([]*template.Template, 0, len(sources))
+	for _, f := range sources {
 		t := template.New(f.path).Funcs(funcs).Option("missingkey=error")
 		parsed = append(parsed, template.Must(t.Parse(f.text)))
 	}
 	return parsed
-}()
+}
 
 // word is a value that strongSwan's parser reads as one word, unquoted.
 var word = regexp.MustCompile(`^[A-Za-z0-9._:@/,=-]+$`)

@@ -12,21 +12,30 @@ import (
 	"github.com/zadykian/ikeward/internal/status"
 )
 
-// fakeRoute is the routes through ikeward0 and the floors, which records what Run does to them. It
-// fails with err, and SetFloor with floorErr.
+// fakeRoute is the routes through ikeward0 and the floors, which records what Run does to them,
+// and the virtual address it gives with each route. It fails with err, and SetFloor with
+// floorErr.
 type fakeRoute struct {
 	calls         []string
+	srcs          []netip.Addr
+	moves         []string
 	err, floorErr error
 }
 
-func (f *fakeRoute) SetRoute(dst netip.Prefix) error {
-	f.calls = append(f.calls, "route "+dst.String())
+func (f *fakeRoute) SetRoute(dst netip.Prefix, src netip.Addr) error {
+	f.calls, f.srcs = append(f.calls, "route "+dst.String()), append(f.srcs, src)
 	return f.err
 }
 
-func (f *fakeRoute) RemoveRoute(dst netip.Prefix) error {
-	f.calls = append(f.calls, "unroute "+dst.String())
+func (f *fakeRoute) RemoveRoute(dst netip.Prefix, src netip.Addr) error {
+	f.calls, f.srcs = append(f.calls, "unroute "+dst.String()), append(f.srcs, src)
 	return f.err
+}
+
+// MoveRoute records a route to dst for the address it moves to, as SetRoute does, and the move.
+func (f *fakeRoute) MoveRoute(dst netip.Prefix, from, to netip.Addr) error {
+	f.moves = append(f.moves, from.String()+" to "+to.String())
+	return f.SetRoute(dst, to)
 }
 
 func (f *fakeRoute) SetFloor(dst netip.Prefix) error {

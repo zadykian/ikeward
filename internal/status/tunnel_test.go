@@ -53,3 +53,30 @@ func TestRanges(t *testing.T) {
 		t.Errorf("%v, want %v", got, want)
 	}
 }
+
+// Granter names the address that the server assigned the SA that grants a range. That is the zero
+// address where the SA holds no IPv4 one. Granter says whether an SA grants the range.
+func TestGranter(t *testing.T) {
+	sa := func(state string, vips ...string) IKESA {
+		return IKESA{State: state, VIPs: vips, Children: []ChildSA{{Name: "ikeward",
+			State: "INSTALLED", RemoteTS: []string{"198.18.0.0/24"}}}}
+	}
+	vip := netip.MustParseAddr("203.0.113.131")
+	for _, test := range []struct {
+		name string
+		sas  []IKESA
+		want netip.Addr
+		ok   bool
+	}{
+		{"the SA", []IKESA{sa("ESTABLISHED", "fd00::1", "203.0.113.131")}, vip, true},
+		{"the one that is up", []IKESA{sa("DELETING", "203.0.113.130"),
+			sa("ESTABLISHED", "203.0.113.131")}, vip, true},
+		{"no address", []IKESA{sa("ESTABLISHED", "fd00::1")}, netip.Addr{}, true},
+		{"none", []IKESA{sa("DELETING", "203.0.113.130")}, netip.Addr{}, false},
+	} {
+		got, ok := Granter(test.sas, netip.MustParsePrefix("198.18.0.0/24"))
+		if got != test.want || ok != test.ok {
+			t.Errorf("%s: %v, %v; want %v, %v", test.name, got, ok, test.want, test.ok)
+		}
+	}
+}
