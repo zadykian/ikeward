@@ -45,7 +45,8 @@ func TestTakeUpRestart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := []string{"mark", "--terminate", "bootout " + files.MacOSLabel, "unmark",
+		want := []string{"mark", "--terminate", "bootout " + files.MacOSLabel,
+			"remove " + files.MacOSSocket, "unmark",
 			"write " + Record, "unfloor 192.0.2.0/24", "write " + Record,
 			"bootstrap " + files.MacOSPlist, "--load-all"}
 		if !slices.Equal(m.steps, want) {
