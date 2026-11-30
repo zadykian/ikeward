@@ -42,6 +42,9 @@ type mac struct {
 	expires time.Time
 	// hang has status wait until on's context ends, as a check that runs out of time does.
 	hang bool
+	// lingers is how many polls launchd still lists the job after its bootout; stuck, always.
+	lingers int
+	stuck   bool
 }
 
 // killed is the panic of a kill.
@@ -99,6 +102,9 @@ func (m *mac) clean() string {
 	var left []string
 	if m.loaded || m.running {
 		left = append(left, "charon")
+	}
+	if _, ok := m.files[files.MacOSSocket]; ok {
+		left = append(left, files.MacOSSocket)
 	}
 	if len(m.floors) > 0 || len(m.routes) > 0 {
 		left = append(left, fmt.Sprintf("floors %v, routes %v", slices.Collect(maps.Keys(m.floors)),
@@ -170,6 +176,7 @@ func (j macJob) Bootstrap(plist string) error {
 		return errors.New("Bootstrap failed: 5: Input/output error")
 	}
 	j.loaded, j.running = true, true
+	j.files[files.MacOSSocket] = ""
 	return nil
 }
 
@@ -185,7 +192,13 @@ func (j macJob) Bootout(label string) (bool, error) {
 	return true, nil
 }
 
-func (j macJob) Loaded(string) (bool, error) { return j.loaded, j.fail["loaded"] }
+func (j macJob) Loaded(string) (bool, error) {
+	if !j.loaded && (j.stuck || j.lingers > 0) {
+		j.lingers--
+		return true, j.fail["loaded"]
+	}
+	return j.loaded, j.fail["loaded"]
+}
 
 type macCharon struct{ *mac }
 

@@ -106,10 +106,11 @@ what one system alone compiles from what both do.
 - `on` while status passes changes nothing but a mark that a killed `off` left. Over a job whose
   charon is silent, it boots the job out and starts again. A failed `on` ends as
   `off --keep-floors` and exits 1.
-- `off` marks the stop, ends the IKE SA, boots the job out, waits for VICI to go silent, and
-  removes the routes. Then it removes the names' files and each floor still a reject, and the
-  record. Where a charon still answers, or the bootout fails, the floors and the record stay. The
-  mark goes, so that updown keeps the routes of a charon that runs on.
+- `off` marks the stop, ends the IKE SA, boots the job out, waits for VICI to go silent and for
+  launchd to drop the job. It removes the socket and the routes. Then it removes the names' files
+  and each floor still a reject, and the record. Where a charon still answers, launchd still holds
+  the job, or the bootout fails, the floors and the record stay. The mark goes, so that updown
+  keeps the routes of a charon that runs on.
 - swanctl is Homebrew's, by `onoff.Swanctl`, its `opt` link, untried on a Mac.
 - `install` hands `onoff.System`, its `Running`, the paths it changed. Where the job runs, a changed
   `strongswan.conf`, plist or settings restarts charon, and a file of swanctl's alone reloads it.
