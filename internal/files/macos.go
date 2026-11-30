@@ -57,6 +57,12 @@ charon {
     # Where the server's name does not resolve, charon tries to connect again
     # every 30 seconds rather than give up for good.
     retry_initiate_interval = 30s
+    # The server offers no MOBIKE, so after a move to another network charon
+    # waits out its retransmits before it starts a new IKE SA. These give a dead
+    # path up in about 22 seconds, not 165. keyingtries = 0 keeps it trying.
+    retransmit_timeout = 2
+    retransmit_base = 1.4
+    retransmit_tries = 4
 
     # Homebrew's plugins but stroke, which would read ipsec.secrets and
     # ipsec.d in /opt/homebrew/etc, the user's, as root, and osx-attr: the

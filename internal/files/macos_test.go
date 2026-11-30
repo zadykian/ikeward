@@ -50,6 +50,9 @@ func TestMacOSConf(t *testing.T) {
 		"charon.port_nat_t":              "0",
 		"charon.install_routes":          "no",
 		"charon.retry_initiate_interval": "30s",
+		"charon.retransmit_timeout":      "2",
+		"charon.retransmit_base":         "1.4",
+		"charon.retransmit_tries":        "4",
 		"charon.plugins.vici.socket":     socket,
 		"swanctl.socket":                 socket,
 	}
