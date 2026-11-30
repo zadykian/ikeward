@@ -60,6 +60,15 @@ the tunnel:
 floors stay, and a later `off` removes them. `status` exits 5 where the VPN is off, and says what
 to run where the VPN is neither on nor off.
 
+## A move to another network
+
+The VPN server offers no MOBIKE, so charon cannot move the tunnel to a new network. It waits out
+its retransmits, then starts a new IKE SA, as the connection's `dpd_action = restart` has it.
+strongSwan's defaults take about 165 seconds. On a Mac, `strongswan.conf` sets
+`retransmit_timeout = 2`, `retransmit_base = 1.4` and `retransmit_tries = 4`, which give a dead
+path up in about 22 seconds. The tunnel is down until then, and `keyingtries = 0` keeps charon
+trying. ikeward runs no process on a Mac that watches for a change of network.
+
 ## One certificate on two machines
 
 Two machines that log in with one certificate, from behind one router, get one address from the
