@@ -19,9 +19,9 @@ ikeward's own files are root's:
   user's `sudo` run as root. `install.sh` refuses a `/usr/local/sbin` that root does not own or that
   its group or others may write, as Homebrew on an Intel Mac leaves it. It runs the system's tools
   alone, not the user's `PATH`, which puts Homebrew's first.
-- `/etc/ikeward`, mode 0700: `strongswan.conf`, the connection under `swanctl`, the certificate,
-  the CA and the key, each 0600, and launchd's `charon.plist`. Not Homebrew's `/opt/homebrew/etc`,
-  where the key would lie in a directory of the user's.
+- `/etc/ikeward`, mode 0700: `strongswan.conf`, an empty `openssl.cnf`, the connection under
+  `swanctl`, the certificate, the CA and the key, each 0600, and launchd's `charon.plist`. Not
+  Homebrew's `/opt/homebrew/etc`, where the key would lie in a directory of the user's.
 - `/var/db/ikeward`, mode 0700: the settings, from `install`'s flags, and the records of `install`
   and `on`.
 - `/etc/resolver/DOMAIN` for each `--domain`, which `on` writes and `off` removes, and

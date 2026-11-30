@@ -42,8 +42,8 @@ what one system alone compiles from what both do.
 ## internal/host on macOS
 
 - `system_linux.go` and `system_darwin.go` give each system's `VICISocket` and the variables that
-  `Commands` adds. On macOS they are `/var/run/ikeward.vici`, `STRONGSWAN_CONF` and `SWANCTL_DIR`,
-  ikeward's files under `/etc/ikeward`, as charon reads them.
+  `Commands` adds. On macOS they are `/var/run/ikeward.vici`, `STRONGSWAN_CONF`, `SWANCTL_DIR` and
+  `OPENSSL_CONF`, ikeward's files under `/etc/ikeward`, as charon reads them.
 - No link name is fixed: `Utuns.Holding` finds the utun that holds the virtual address. darwin's
   `bindTo` binds the probe to that link by `IP_BOUND_IF`.
 - `ResolverFiles` writes `/etc/resolver/DOMAIN`, mode 0644, whose first line names ikeward. It
@@ -137,12 +137,14 @@ what one system alone compiles from what both do.
 
 - `internal/files` gives macOS its own set: `Generate` and `Credentials` take `files.MacOS`. The
   files are root's, under `files.MacOSDir`, `/etc/ikeward`, never in `/opt/homebrew/etc`, the
-  user's. They are the whole `strongswan.conf`, `swanctl/swanctl.conf`, Linux's connection
-  without `if_id`, the credentials, each `0600`, and launchd's `charon.plist`.
-- charon reads them by `STRONGSWAN_CONF`, and swanctl by it and `SWANCTL_DIR`. Both dial VICI at
-  `files.MacOSSocket`, which `strongswan.conf` sets for each. The job, `files.MacOSLabel`, runs
-  Homebrew's charon by its `opt` link, starts as launchd loads it, and is never kept alive. Its
-  plist lies outside `/Library/LaunchDaemons`, so nothing loads it at boot.
+  user's. They are the whole `strongswan.conf`, an empty `openssl.cnf`, `swanctl/swanctl.conf`,
+  Linux's connection without `if_id`, the credentials, each `0600`, and launchd's `charon.plist`.
+- charon reads them by `STRONGSWAN_CONF`, and swanctl by it and `SWANCTL_DIR`. Both read OpenSSL's
+  settings from `OPENSSL_CONF`, `openssl.cnf` under `/etc/ikeward`, which holds a comment alone,
+  not Homebrew's, which the user owns. Both dial VICI at `files.MacOSSocket`, which
+  `strongswan.conf` sets for each. The job, `files.MacOSLabel`, runs Homebrew's charon by its
+  `opt` link, starts as launchd loads it, and is never kept alive. Its plist lies outside
+  `/Library/LaunchDaemons`, so nothing loads it at boot.
 - `strongswan.conf` sets `charon.load` to `files.macOSPlugins`: the plugins of Homebrew's build,
   kernel-pfkey and kernel-pfroute among them, without stroke and osx-attr. A `load = no` per
   plugin does nothing without `load_modular`: charon would take Homebrew's list. Without

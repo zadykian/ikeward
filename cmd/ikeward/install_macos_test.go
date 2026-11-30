@@ -27,8 +27,8 @@ func TestMacOSInstallCommand(t *testing.T) {
 		f.system); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{files.MacOSConf, files.MacOSPlist, files.MacOSSettings,
-		install.MacOSRecord, files.MacOSSwanctl + "/private/client-key.pem"} {
+	for _, path := range []string{files.MacOSConf, files.MacOSOpenSSL, files.MacOSPlist,
+		files.MacOSSettings, install.MacOSRecord, files.MacOSSwanctl + "/private/client-key.pem"} {
 		if _, _, err := host.Root(f.root).Read(path); err != nil {
 			t.Errorf("install wrote no %s: %v", path, err)
 		}
