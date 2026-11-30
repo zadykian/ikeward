@@ -46,8 +46,7 @@ swanctl does what ikeward leaves out:
 ## Beside macOS's client
 
 macOS's own IKEv2 client takes the profile's `.mobileconfig`. On a Mac, ikeward runs Homebrew's
-strongSwan in its place, untried on a real Mac yet, as [ikeward on a Mac](macos.md) says. What it
-adds:
+strongSwan in its place, as [ikeward on a Mac](macos.md) says. What it adds:
 
 - **A root shell.** Since macOS 11, a configuration profile installs only with a person's approval
   in System Settings, or by MDM. `install`, `on` and `off` run from a root shell.

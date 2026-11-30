@@ -1,9 +1,10 @@
 # Trying ikeward on a Mac
 
-No fact of ikeward on macOS was tried on a Mac. Each comes from strongSwan's source and docs,
-Homebrew's formula and the manual pages of launchd, `route(8)` and the kernel. CI's macOS runner
-tries the commands against no server. This page says how a person tries the rest, on a Mac with the
-profile. The [README](../README.md) says how to install ikeward and run it.
+Each fact of ikeward on macOS comes from strongSwan's source and docs, Homebrew's formula and the
+manual pages of launchd, `route(8)` and the kernel. CI's macOS runner tries the commands against no
+server. This page says how a person tries the rest, on a Mac with the profile. With ikeward 0.4.1,
+the trials passed at macOS 27 on arm64. Run them again on another macOS, or after a change of what
+ikeward writes or runs on a Mac. The [README](../README.md) says how to install ikeward and run it.
 
 [tests/macos/trial.sh](../tests/macos/trial.sh) runs seven trials. It prints `ok` or `FAIL` for
 each fact, with what it read beneath, and pauses where a person acts. No test and no CI job runs

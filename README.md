@@ -33,8 +33,8 @@ ikeward does not.
 - Ubuntu Server on amd64 or arm64, which the integration test runs, at 26.04. Another Linux needs
   what Ubuntu Server has: `apt-get`, systemd, and systemd-networkd and systemd-resolved running.
   Debian needs the `systemd-resolved` package and networkd enabled.
-- Or macOS on arm64, with Homebrew's strongSwan, untried until
-  [the trials on a Mac](docs/macos-trial.md) pass.
+- Or macOS on arm64, with Homebrew's strongSwan, which
+  [the trials on a Mac](docs/macos-trial.md) passed on at macOS 27.
 - Root, and `curl` and `sha256sum` for the installer, or `shasum` on macOS.
 - The profile's `.p12` and `.sswan`, as [the profile](docs/profile.md) says.
 - A resolver inside the remote network's ranges, and the domains it answers for.

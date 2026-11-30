@@ -2,8 +2,8 @@
 
 On macOS on arm64, ikeward runs Homebrew's strongSwan from the same client profile as on a server,
 and `on` and `off` switch the VPN by hand. Nothing starts it at boot, and no watchdog mends it. The
-[README](../README.md#on-a-mac) says how to install it and run it. No part of it has run on a real
-Mac yet: macOS is untried until [the trials on a Mac](macos-trial.md) pass.
+[README](../README.md#on-a-mac) says how to install it and run it.
+[The trials on a Mac](macos-trial.md) passed on a real Mac, at macOS 27 with ikeward 0.4.1.
 
 ## Root and Homebrew's files
 
