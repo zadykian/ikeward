@@ -25,7 +25,7 @@ What each document holds. How to write them is in the `writing` skill and [writi
     setting them again.
   - [macos.md](../../docs/macos.md): ikeward on a Mac. Root's and Homebrew's files, the floors and
     the grants, what stays until `off`, one certificate on two machines, and the menu bar's switch.
-    It and the README say that macOS is untried until the trials pass.
+    It and the README say where the trials passed.
   - [profile.md](../../docs/profile.md): the profile's files and their flags, what ikeward reads of
     them, and what it refuses.
   - [macos-trial.md](../../docs/macos-trial.md): the script that tries ikeward on a real Mac, what
