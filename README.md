@@ -1,22 +1,38 @@
 # ikeward
 
-ikeward keeps a Linux server on an IKEv2 VPN, around the clock. From the client profile that
-hwdsl2's [ikev2setup.sh][ikev2] makes, it sets up strongSwan, the remote network's DNS, the routing
-and a watchdog. The server, its containers and each network it forwards then reach the remote
-network through the tunnel. The server's own networks come first, even inside the remote network's
-ranges. While the tunnel is down, nothing for the remote network leaves by the uplink. On a Mac,
-[`on` and `off`](#on-a-mac) switch the VPN by hand.
+ikeward keeps an Ubuntu server on an IKEv2 VPN, around the clock, and switches a Mac onto one by
+hand, by [`on` and `off`](#on-a-mac). From the client profile that hwdsl2's [ikev2setup.sh][ikev2]
+makes, it sets up strongSwan, the remote network's DNS and the routing, and on a server a watchdog.
+The server, its containers and each network it forwards then reach the remote network through the
+tunnel. The server's own networks come first, even inside the remote network's ranges. While the
+tunnel is down, nothing for the remote network leaves by the uplink.
 
 It suits a server that needs a private network behind a VPN, as an office's or a lab's, for itself,
-its containers or its WireGuard peers. The VPN server logs clients in by certificate, as the
-Libreswan server that `ikev2setup.sh` sets up does, and grants the remote network's ranges alone,
-by [split tunneling][st]. The integration test runs a strongSwan server in its place.
+its containers or its WireGuard peers. It suits a Mac that needs one now and then too. The VPN
+server logs clients in by certificate, as the Libreswan server that `ikev2setup.sh` sets up does,
+and grants the remote network's ranges alone, by [split tunneling][st]. The integration test runs a
+strongSwan server in its place.
+
+## Why
+
+strongSwan's swanctl can put a server on the VPN, from settings written by hand, and macOS's own
+client a Mac, from the profile's `.mobileconfig`. ikeward adds:
+
+- the profile's `.sswan` and `.p12`, read as they are;
+- the ranges the VPN server grants, and those alone, routed through the tunnel;
+- the remote network's names, sent to its resolver alone, through the tunnel;
+- floors, which keep the remote network's traffic off the uplink while the tunnel is down;
+- on a server, a NAT rule that takes containers and forwarded networks through the tunnel, and a
+  watchdog that checks the tunnel, the routing and DNS, and mends them.
+
+[What ikeward adds](docs/comparison.md) says how, and what swanctl and macOS's client do that
+ikeward does not.
 
 ## What it needs
 
-- Linux on amd64 or arm64 with `apt-get`, systemd, and systemd-networkd and systemd-resolved
-  running, as on Ubuntu Server. Debian needs the `systemd-resolved` package and networkd enabled.
-  The integration test runs Ubuntu 26.04.
+- Ubuntu Server on amd64 or arm64, which the integration test runs, at 26.04. Another Linux needs
+  what Ubuntu Server has: `apt-get`, systemd, and systemd-networkd and systemd-resolved running.
+  Debian needs the `systemd-resolved` package and networkd enabled.
 - Or macOS on arm64, with Homebrew's strongSwan, untried until
   [the trials on a Mac](docs/macos-trial.md) pass.
 - Root, and `curl` and `sha256sum` for the installer, or `shasum` on macOS.
@@ -86,7 +102,7 @@ up a change of its files. Nothing starts the VPN at boot, and no watchdog runs: 
 
 ## Set up
 
-As root, give `install` the profile and the remote network's values:
+On a server, as root, give `install` the profile and the remote network's values:
 
 ```sh
 ikeward install --p12 vpnclient.p12 --sswan vpnclient.sswan --dns 10.88.0.53 \
@@ -113,12 +129,12 @@ restarts strongSwan where a restart can mend a check that fails.
 
 ## The routing
 
-`install` writes the tunnel's link, `ikeward0`, an XFRM interface that networkd makes. What leaves
-by it goes through the tunnel's SAs, or nowhere. `ikeward-routing.service` runs `ikeward routing`
-as the server boots, and gives every packet one order. The server's own networks come first, then
-the remote network's, through `ikeward0`, then the default route. So a LAN at `10.88.88.0/24` keeps
-its traffic, though a range of the remote network's holds it, as [the order](docs/nat.md#the-order)
-says.
+On a server, `install` writes the tunnel's link, `ikeward0`, an XFRM interface that networkd makes.
+What leaves by it goes through the tunnel's SAs, or nowhere. `ikeward-routing.service` runs
+`ikeward routing` as the server boots, and gives every packet one order. The server's own networks
+come first, then the remote network's, through `ikeward0`, then the default route. So a LAN at
+`10.88.88.0/24` keeps its traffic, though a range of the remote network's holds it, as
+[the order](docs/nat.md#the-order) says.
 
 The connection asks the VPN server for every address, and the server narrows that to the remote
 network's ranges. strongSwan runs `updown` for each, which routes it through `ikeward0`, makes its
@@ -130,7 +146,7 @@ leaves by `ikeward0` the address the VPN server assigned, whatever its source.
 ## Limits
 
 - IPv4 alone: the connection asks for no IPv6 range, and `updown` passes over one.
-- One VPN per server, whose client logs in by certificate, a `.sswan` of type `ikev2-cert`.
+- One VPN per server or Mac, whose client logs in by certificate, a `.sswan` of type `ikev2-cert`.
 - A VPN server that grants every address, as `ikev2setup.sh` sets it up by default, carries
   nothing: `updown` refuses that grant.
 - One CHILD SA, whose ranges ikeward learns. Libreswan makes a tunnel of each range of
@@ -149,8 +165,9 @@ Report a vulnerability privately, as [SECURITY.md](SECURITY.md) says, never in a
 
 ## Stop and uninstall
 
-To stop the VPN, stop the watchdog's timer and service with strongSwan, or the watchdog starts
-strongSwan again:
+On a Mac, `off` stops the VPN and `uninstall` removes ikeward's files, as [On a Mac](#on-a-mac)
+shows. To stop the VPN on a server, stop the watchdog's timer and service with strongSwan, or the
+watchdog starts strongSwan again:
 
 ```sh
 systemctl stop ikeward-watchdog.timer ikeward-watchdog.service strongswan.service
@@ -162,6 +179,8 @@ takes the default route. ikeward itself stays, until `rm /usr/local/sbin/ikeward
 
 ## More
 
+- [What ikeward adds](docs/comparison.md): what it adds to strongSwan's swanctl and to macOS's own
+  client, and what each does that ikeward does not.
 - [Status and the watchdog](docs/status.md): each check, the remote network's names while the
   tunnel is down, the server's networks inside it, strongSwan's retries and the watchdog's repairs.
 - [The routing and the NAT rule](docs/nat.md): the order, `updown`'s routes and the ranges it
