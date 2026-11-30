@@ -32,10 +32,12 @@ func TestTakeUpOff(t *testing.T) {
 	}
 }
 
-// Where strongswan.conf, the plist or the settings changed, charon starts again as off and on
-// would, but for the floors that both keep. A floor the settings drop goes once charon stopped.
+// Where strongswan.conf, openssl.cnf, the plist or the settings changed, charon starts again as off
+// and on would, but for the floors that both keep. A floor the settings drop goes once charon
+// stopped.
 func TestTakeUpRestart(t *testing.T) {
-	for _, path := range []string{files.MacOSConf, files.MacOSPlist, files.MacOSSettings} {
+	for _, path := range []string{files.MacOSConf, files.MacOSOpenSSL, files.MacOSPlist,
+		files.MacOSSettings} {
 		m, err := running()
 		if err != nil {
 			t.Fatal(err)
