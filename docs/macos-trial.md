@@ -66,12 +66,18 @@ whether it still passes traffic with the SA up. Answer `n` to skip that part.
 
 ### 3. Routes
 
-With the VPN on, for each granted range, the script reads three captures of `tcpdump` while it
-pings an address in the range:
+With the VPN on, for each granted range, the script pings an address in the range, and reads two
+captures of `tcpdump` and the CHILD SA's counter:
 
-- on the uplink, packets to the range: none may leave in clear;
+- on the uplink, packets from the Mac's address to the range, but not to the uplink's own subnet,
+  which a longer route takes: none may leave in clear. A reply to a Mac whose LAN lies in the range
+  has another source, and no count;
 - on the uplink, ESP and UDP packets to the VPN server: some must leave encrypted;
-- on the utun that `route get` names, packets to the address: some must enter it.
+- the outbound packets of the CHILD SA in `swanctl --list-sas`, before and after the ping: they
+  must grow.
+
+The kernel may encrypt a packet before the utun shows it, so the trial reads no capture of the
+utun. It counts the lines that start with a time, as Apple's `tcpdump` ends with an empty line.
 
 Then it kills charon, which launchd names by pid, with the VPN on. Charon's utun goes, and its
 routes with it. The floors must hold: `route get` shows a reject route for each range, and no

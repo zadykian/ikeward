@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/netip"
 	"strings"
 	"time"
@@ -12,7 +13,8 @@ import (
 	"github.com/zadykian/ikeward/internal/status"
 )
 
-// How long off waits for an answer of charon's, and for a booted out charon to go silent.
+// How long off waits for an answer of charon's, and for a booted out charon to go silent and its
+// job to go.
 const (
 	askTimeout  = 3 * time.Second
 	silentAfter = 5 * time.Second
@@ -67,7 +69,8 @@ func (s System) stop(ctx context.Context) ([]status.IKESA, error) {
 	return sas, s.Stop.Clear()
 }
 
-// halt ends the IKE SA, boots charon out and waits for it to go silent.
+// halt ends the IKE SA, boots charon out, waits for it to go silent and for launchd to drop the
+// job, then removes the socket that charon left.
 func (s System) halt(ctx context.Context) ([]status.IKESA, error) {
 	sas, err := s.end(ctx)
 	if err != nil {
@@ -84,7 +87,16 @@ func (s System) halt(ctx context.Context) ([]status.IKESA, error) {
 	if err := s.printf("%s", said); err != nil {
 		return nil, err
 	}
-	return sas, s.silent(ctx)
+	if err := s.silent(ctx); err != nil {
+		return nil, err
+	}
+	if err := s.dropped(ctx); err != nil {
+		return nil, err
+	}
+	if err := s.Files.Remove(files.MacOSSocket); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("cannot remove %s: %w", files.MacOSSocket, err)
+	}
+	return sas, nil
 }
 
 // end ends charon's IKE SA, where charon answers and holds one, and returns the SAs. Where swanctl
@@ -131,6 +143,28 @@ func (s System) silent(ctx context.Context) error {
 		if !s.Clock.Now().Before(until) {
 			return fmt.Errorf("a charon answers on %s, though launchd holds no job %s: stop it, "+
 				"then run ikeward off again", files.MacOSSocket, files.MacOSLabel)
+		}
+		if err := s.Clock.Sleep(ctx, charonPoll); err != nil {
+			return err
+		}
+	}
+}
+
+// dropped waits until launchd holds no job files.MacOSLabel, for silentAfter at most: bootout
+// can return while the job is still there.
+func (s System) dropped(ctx context.Context) error {
+	until := s.Clock.Now().Add(silentAfter)
+	for {
+		loaded, err := s.Job.Loaded(files.MacOSLabel)
+		if err != nil {
+			return fmt.Errorf("cannot ask launchd for the job %s: %w", files.MacOSLabel, err)
+		}
+		if !loaded {
+			return nil
+		}
+		if !s.Clock.Now().Before(until) {
+			return fmt.Errorf("launchd still holds the job %s, though its bootout returned: "+
+				"run ikeward off again", files.MacOSLabel)
 		}
 		if err := s.Clock.Sleep(ctx, charonPoll); err != nil {
 			return err

@@ -50,6 +50,9 @@ func TestMacOSConf(t *testing.T) {
 		"charon.port_nat_t":              "0",
 		"charon.install_routes":          "no",
 		"charon.retry_initiate_interval": "30s",
+		"charon.retransmit_timeout":      "2",
+		"charon.retransmit_base":         "1.4",
+		"charon.retransmit_tries":        "4",
 		"charon.plugins.vici.socket":     socket,
 		"swanctl.socket":                 socket,
 	}
@@ -72,6 +75,19 @@ func TestMacOSConf(t *testing.T) {
 	for _, name := range []string{"stroke", "osx-attr"} {
 		if slices.Contains(plugins, name) {
 			t.Errorf("charon.load is %q, which holds %s", load, name)
+		}
+	}
+}
+
+// openssl.cnf sets nothing: OpenSSL reads it in place of Homebrew's, and only a comment is in it.
+func TestMacOSOpenSSL(t *testing.T) {
+	f, err := macOSFile(MacOSOpenSSL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.SplitSeq(string(f.Data), "\n") {
+		if line != "" && !strings.HasPrefix(line, "#") {
+			t.Errorf("%s holds %q, which is no comment", f.Path, line)
 		}
 	}
 }
@@ -137,6 +153,7 @@ func TestMacOSPlist(t *testing.T) {
 		"Label":                                MacOSLabel,
 		"ProgramArguments":                     MacOSCharon,
 		"EnvironmentVariables.STRONGSWAN_CONF": MacOSConf,
+		"EnvironmentVariables.OPENSSL_CONF":    MacOSOpenSSL,
 		"RunAtLoad":                            "true",
 	}
 	f, err := macOSFile(MacOSPlist)

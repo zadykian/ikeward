@@ -13,6 +13,9 @@ const (
 	// MacOSConf is the whole strongswan.conf that charon and swanctl read on macOS, as
 	// STRONGSWAN_CONF names it, in place of Homebrew's.
 	MacOSConf = MacOSDir + "/strongswan.conf"
+	// MacOSOpenSSL is the OpenSSL configuration that OPENSSL_CONF names for charon and swanctl: an
+	// empty file of root's, so that neither reads Homebrew's openssl.cnf, which the user owns.
+	MacOSOpenSSL = MacOSDir + "/openssl.cnf"
 	// MacOSSwanctl is swanctl's directory on macOS, as SWANCTL_DIR names it: its swanctl.conf, the
 	// connection in conf.d, and the credentials.
 	MacOSSwanctl = MacOSDir + "/swanctl"
@@ -37,6 +40,7 @@ const macOSPlugins = "nonce x509 revocation constraints pubkey pkcs1 pkcs8 pem o
 // macOSTemplates are macOS's files.
 var macOSTemplates = parse([]source{
 	{MacOSConf, macOSConfText},
+	{MacOSOpenSSL, openSSLText},
 	{MacOSSwanctl + "/swanctl.conf", swanctlText},
 	{MacOSSwanctl + "/conf.d/" + Connection + ".conf", macOSConnectionText},
 	{MacOSPlist, plistText},
@@ -57,6 +61,12 @@ charon {
     # Where the server's name does not resolve, charon tries to connect again
     # every 30 seconds rather than give up for good.
     retry_initiate_interval = 30s
+    # The server offers no MOBIKE, so after a move to another network charon
+    # waits out its retransmits before it starts a new IKE SA. These give a dead
+    # path up in about 22 seconds, not 165. keyingtries = 0 keeps it trying.
+    retransmit_timeout = 2
+    retransmit_base = 1.4
+    retransmit_tries = 4
 
     # Homebrew's plugins but stroke, which would read ipsec.secrets and
     # ipsec.d in /opt/homebrew/etc, the user's, as root, and osx-attr: the
@@ -75,6 +85,13 @@ swanctl {
     # charon.vici.
     socket = unix://{{.Socket}}
 }
+`
+
+// openSSLText is an OpenSSL configuration with no setting. A file under /etc/ikeward says why it
+// lies there, where /dev/null would not.
+const openSSLText = `{{.Header}}
+# charon and swanctl read this file as OPENSSL_CONF names it, in place of Homebrew's openssl.cnf in
+# /opt/homebrew/etc, the user's. It sets nothing, as root's programs take no setting from the user.
 `
 
 // swanctlText is swanctl.conf. With SWANCTL_DIR set, swanctl reads that directory's alone, and
@@ -161,6 +178,8 @@ const plistText = `<?xml version="1.0" encoding="UTF-8"?>
     <dict>
         <key>STRONGSWAN_CONF</key>
         <string>{{.Conf}}</string>
+        <key>OPENSSL_CONF</key>
+        <string>{{.OpenSSL}}</string>
     </dict>
     <key>RunAtLoad</key>
     <true/>

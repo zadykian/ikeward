@@ -89,7 +89,7 @@ type File struct {
 // for the connection. They are copies, so that no template can reach the profile's private key.
 type fields struct {
 	Header, Note, Binary, Connection, CACert, Link, LinkULA, Watchdog, Routing string
-	SettingsFile, Readers, Conf, Socket, Label, Charon, Plugins                string
+	SettingsFile, Readers, Conf, OpenSSL, Socket, Label, Charon, Plugins       string
 	Name, Server, RemoteID, LocalID, IKEProposals, ESPProposals                string
 	Table, Port, InterfaceID                                                   int
 	Settings                                                                   Settings
@@ -119,7 +119,7 @@ func Generate(sys OS, p *profile.Profile, s Settings) ([]File, error) {
 		Header: header, Note: note, Binary: Binary, Connection: Connection, CACert: CACert,
 		Link: Link, LinkULA: LinkULA, Watchdog: Watchdog, Routing: Routing,
 		SettingsFile: SettingsFile, Readers: "ikeward routing, status and the watchdog",
-		Conf: MacOSConf, Socket: MacOSSocket, Label: MacOSLabel,
+		Conf: MacOSConf, OpenSSL: MacOSOpenSSL, Socket: MacOSSocket, Label: MacOSLabel,
 		Charon: MacOSCharon, Plugins: macOSPlugins,
 		Name: p.Name, Server: p.Server, RemoteID: p.RemoteID, LocalID: p.LocalID,
 		IKEProposals: p.IKEProposals, ESPProposals: p.ESPProposals,

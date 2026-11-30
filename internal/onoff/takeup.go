@@ -17,10 +17,10 @@ var _ install.Running = System{}
 // holds charon's job, as install.Running on macOS. Where off, it does nothing, as on takes them up
 // as it starts.
 //
-// Where strongswan.conf, the plist or the settings changed, charon starts again as off then on
-// would, but the floors both keep stay. A floor the settings drop goes once charon stopped, as a
-// grant routed over it would go in the clear as the tunnel goes down. Where a file of swanctl's
-// changed alone, swanctl loads them again. A failed start ends as off --keep-floors.
+// Where strongswan.conf, openssl.cnf, the plist or the settings changed, charon starts again as off
+// then on would, but the floors both keep stay. A floor the settings drop goes once charon
+// stopped, as a grant routed over it would go in the clear as the tunnel goes down. Where a file of
+// swanctl's changed alone, swanctl loads them again. A failed start ends as off --keep-floors.
 func (s System) TakeUp(ctx context.Context, changed []string, settings files.Settings,
 	dryRun bool) error {
 	loaded, err := s.Job.Loaded(files.MacOSLabel)
@@ -31,7 +31,8 @@ func (s System) TakeUp(ctx context.Context, changed []string, settings files.Set
 		return nil
 	}
 	restart := slices.IndexFunc(changed, func(p string) bool {
-		return p == files.MacOSConf || p == files.MacOSPlist || p == files.MacOSSettings
+		return p == files.MacOSConf || p == files.MacOSOpenSSL || p == files.MacOSPlist ||
+			p == files.MacOSSettings
 	})
 	reload := slices.IndexFunc(changed, func(p string) bool {
 		return strings.HasPrefix(p, files.MacOSSwanctl+"/")

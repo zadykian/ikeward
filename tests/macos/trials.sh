@@ -101,17 +101,18 @@ trial_routes() {
             continue
             ;;
         esac
-        watch "$WORK/clear" "$UPLINK" "dst net $range"
+        watch "$WORK/clear" "$UPLINK" "$(uplink_clear "$range")"
         watch "$WORK/sealed" "$UPLINK" "host $server and (esp or udp)"
-        watch "$WORK/inner" "$link" "dst host $addr"
+        before=$(sa_out)
         probe "$addr"
         stop_watch
+        after=$(sa_out)
         if [ "$(packets "$WORK/clear")" = 0 ] && [ "$(packets "$WORK/sealed")" -gt 0 ] &&
-            [ "$(packets "$WORK/inner")" -gt 0 ]; then
+            [ "$after" -gt "$before" ]; then
             pass "3 routes $range: $addr leaves encrypted, and none in clear by $UPLINK"
         else
             fail "3 routes $range" "$(packets "$WORK/clear") in clear by $UPLINK, \
-$(packets "$WORK/sealed") encrypted, $(packets "$WORK/inner") in $link"
+$(packets "$WORK/sealed") encrypted, the CHILD SA sent $((after - before))"
         fi
     done
     pid=$(charon_pid)
@@ -124,7 +125,7 @@ $(packets "$WORK/sealed") encrypted, $(packets "$WORK/inner") in $link"
     say "status exits $(status_code) with charon killed: 1 is neither on nor off"
     for range in $RANGES; do
         addr=$(address_in "$range")
-        watch "$WORK/clear" "$UPLINK" "dst net $range"
+        watch "$WORK/clear" "$UPLINK" "$(uplink_clear "$range")"
         probe "$addr"
         stop_watch
         route -n get "$addr" 2>&1 | note

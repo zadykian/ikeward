@@ -37,7 +37,8 @@ func TestOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"mark", "--terminate", "bootout " + files.MacOSLabel, "unmark",
+	want := []string{"mark", "--terminate", "bootout " + files.MacOSLabel,
+		"remove " + files.MacOSSocket, "unmark",
 		"unnames example.test", "unfloor 10.88.0.0/16", "unfloor 192.0.2.0/24", "remove " + Record}
 	if !slices.Equal(m.steps, want) {
 		t.Errorf("took %q, want %q", m.steps, want)
@@ -146,5 +147,57 @@ func TestOffKeepsTheFloors(t *testing.T) {
 		if test.name == "by hand" && m.now.Sub(start) < silentAfter {
 			t.Errorf("%s: waited %v, want %v", test.name, m.now.Sub(start), silentAfter)
 		}
+	}
+}
+
+// Where launchd lists the job for a poll after the bootout, off waits, then removes the socket.
+func TestOffWaitsForTheJob(t *testing.T) {
+	m, err := running()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.lingers = 3
+	start := m.now
+	if _, err := m.off(false); err != nil {
+		t.Fatal(err)
+	}
+	if m.now.Sub(start) < 3*charonPoll {
+		t.Errorf("waited %v, want 3 polls of %v", m.now.Sub(start), charonPoll)
+	}
+	if left := m.clean(); left != "" {
+		t.Errorf("left %s", left)
+	}
+}
+
+// Where launchd holds the job past silentAfter, off fails and keeps the floors and the mark off.
+func TestOffJobStays(t *testing.T) {
+	m, err := running()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.stuck = true
+	want := "launchd still holds the job " + files.MacOSLabel + ", though its bootout returned: " +
+		"run ikeward off again"
+	if _, err := m.off(false); err == nil || err.Error() != want {
+		t.Errorf("%v, want %q", err, want)
+	}
+	if len(m.floors) != 2 || m.marked {
+		t.Errorf("removed the floors, or left the mark")
+	}
+}
+
+// Where the socket cannot be removed, off fails and keeps the floors.
+func TestOffSocketStays(t *testing.T) {
+	m, err := running()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.fail["remove"] = errFailed
+	_, err = m.off(false)
+	if err == nil || !strings.HasPrefix(err.Error(), "cannot remove "+files.MacOSSocket) {
+		t.Errorf("%v", err)
+	}
+	if len(m.floors) != 2 {
+		t.Errorf("removed the floors")
 	}
 }
