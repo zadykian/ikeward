@@ -79,6 +79,19 @@ func TestMacOSConf(t *testing.T) {
 	}
 }
 
+// openssl.cnf sets nothing: OpenSSL reads it in place of Homebrew's, and only a comment is in it.
+func TestMacOSOpenSSL(t *testing.T) {
+	f, err := macOSFile(MacOSOpenSSL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.SplitSeq(string(f.Data), "\n") {
+		if line != "" && !strings.HasPrefix(line, "#") {
+			t.Errorf("%s holds %q, which is no comment", f.Path, line)
+		}
+	}
+}
+
 // swanctl reads SWANCTL_DIR's swanctl.conf alone, which includes the connection's directory.
 func TestMacOSSwanctl(t *testing.T) {
 	path := MacOSSwanctl + "/swanctl.conf"
@@ -140,6 +153,7 @@ func TestMacOSPlist(t *testing.T) {
 		"Label":                                MacOSLabel,
 		"ProgramArguments":                     MacOSCharon,
 		"EnvironmentVariables.STRONGSWAN_CONF": MacOSConf,
+		"EnvironmentVariables.OPENSSL_CONF":    MacOSOpenSSL,
 		"RunAtLoad":                            "true",
 	}
 	f, err := macOSFile(MacOSPlist)

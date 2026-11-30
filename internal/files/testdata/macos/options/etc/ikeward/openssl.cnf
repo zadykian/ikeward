@@ -1,0 +1,3 @@
+# Written by ikeward install, which rewrites it: change ikeward, not this file.
+# charon and swanctl read this file as OPENSSL_CONF names it, in place of Homebrew's openssl.cnf in
+# /opt/homebrew/etc, the user's. It sets nothing, as root's programs take no setting from the user.

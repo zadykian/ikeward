@@ -21,7 +21,8 @@ set -u
 LABEL=com.github.zadykian.ikeward
 STRONGSWAN_CONF=/etc/ikeward/strongswan.conf
 SWANCTL_DIR=/etc/ikeward/swanctl
-export STRONGSWAN_CONF SWANCTL_DIR
+OPENSSL_CONF=/etc/ikeward/openssl.cnf
+export STRONGSWAN_CONF SWANCTL_DIR OPENSSL_CONF
 PATH=$PATH:/usr/sbin:/sbin:/opt/homebrew/bin
 FAILED=0
 CHARON_PID=
