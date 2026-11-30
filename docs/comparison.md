@@ -1,7 +1,8 @@
 # What ikeward adds
 
-What ikeward adds to strongSwan's swanctl, which a server could run alone, and what swanctl does
-that ikeward does not. The [README](../README.md) says how to install ikeward and run its commands.
+What ikeward adds to strongSwan's swanctl, which a server could run alone, and to macOS's own IKEv2
+client on a Mac. Each part ends with what the other does that ikeward does not. The
+[README](../README.md) says how to install ikeward and run its commands.
 
 ## Beside swanctl
 
@@ -41,3 +42,35 @@ swanctl does what ikeward leaves out:
 - IPv6, more than one connection or CHILD SA, and logins other than by certificate, as
   [the limits](../README.md#limits) say.
 - Any setting charon takes. ikeward writes its own, and `install` rewrites a file changed by hand.
+
+## Beside macOS's client
+
+macOS's own IKEv2 client takes the profile's `.mobileconfig`. On a Mac, ikeward runs Homebrew's
+strongSwan in its place, untried on a real Mac yet, as [ikeward on a Mac](macos.md) says. What it
+adds:
+
+- **A root shell.** Since macOS 11, a configuration profile installs only with a person's approval
+  in System Settings, or by MDM. `install`, `on` and `off` run from a root shell.
+- **Split tunneling.** The `.mobileconfig` that `ikev2setup.sh` writes sets `OverridePrimary`,
+  which sends the Mac's whole traffic through the tunnel. ikeward routes a grant inside a floor
+  alone, as [the floors and the grants](macos.md#the-floors-and-the-grants) says.
+- **The names.** That `.mobileconfig` holds no DNS settings. ikeward's files in `/etc/resolver`
+  send the names under each `--domain` alone to `--dns`.
+- **The floors.** A floor keeps its range off the uplink from `on` to `off`, but for a reboot, as
+  [what stays until off](macos.md#what-stays-until-off) says. macOS's own switch,
+  `IncludeAllNetworks`, takes the Mac's whole traffic, not the remote network's alone, and that
+  `.mobileconfig` leaves it unset.
+- **The checks.** `ikeward status` checks the SAs, the grants' routes, the floors and the files in
+  `/etc/resolver`, and asks `--dns` for a name through the tunnel.
+- **Ports of its own.** charon takes any free port, so it runs beside macOS's own client, which
+  may hold ports 500 and 4500.
+
+macOS's client does what ikeward leaves out on a Mac:
+
+- It can connect by itself, by on-demand rules, which that `.mobileconfig` holds but turns off.
+  Nothing starts ikeward's tunnel at boot, and no watchdog mends it.
+- Its switch sits in the menu bar and System Settings, which show nothing of ikeward's tunnel, as
+  [the menu bar's switch](macos.md#the-menu-bars-switch) says.
+- It needs no Homebrew, whose programs ikeward runs as root, as
+  [root and Homebrew's files](macos.md#root-and-homebrews-files) says.
+- Apple keeps it up to date with macOS.

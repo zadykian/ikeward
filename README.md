@@ -162,8 +162,8 @@ takes the default route. ikeward itself stays, until `rm /usr/local/sbin/ikeward
 
 ## More
 
-- [What ikeward adds](docs/comparison.md): what it adds to strongSwan's swanctl, and what swanctl
-  does that it does not.
+- [What ikeward adds](docs/comparison.md): what it adds to strongSwan's swanctl and to macOS's own
+  client, and what each does that ikeward does not.
 - [Status and the watchdog](docs/status.md): each check, the remote network's names while the
   tunnel is down, the server's networks inside it, strongSwan's retries and the watchdog's repairs.
 - [The routing and the NAT rule](docs/nat.md): the order, `updown`'s routes and the ranges it
