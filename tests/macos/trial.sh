@@ -149,9 +149,43 @@ stop_watch() {
     PIDS=
 }
 
-# packets prints the number of packets that the capture in the file $1 holds.
+# packets prints the number of packets that the capture in the file $1 holds: the lines that
+# start with a time. Apple's tcpdump writes an empty line as it ends.
 packets() {
-    wc -l <"$1" | tr -d ' '
+    grep -c '^[0-9][0-9]:[0-9][0-9]:[0-9][0-9]' "$1" || true
+}
+
+# uplink_clear prints the filter of the packets that the Mac itself sends in clear to the range $1.
+# A reply to a Mac whose LAN lies in the range has another source, and the LAN's own subnet has
+# a longer route than any floor.
+uplink_clear() {
+    echo "src host $UPLINK_ADDR and dst net $1 and not dst net $UPLINK_NET"
+}
+
+# uplink_net prints the subnet of the link $1 as tcpdump takes it: NETWORK mask NETMASK. libpcap
+# refuses an address with host bits set, so the address is masked to its network.
+uplink_net() {
+    ifconfig "$1" | awk '
+        function hex(c) { return index("0123456789abcdef", c) - 1 }
+        $1 == "inet" && $3 == "netmask" {
+            split($2, a, ".")
+            h = substr($4, 3)
+            for (i = 1; i <= 4; i++) {
+                m = hex(substr(h, 2 * i - 1, 1)) * 16 + hex(substr(h, 2 * i, 1))
+                n = a[i] - a[i] % (256 - m)
+                net = net (i > 1 ? "." : "") n
+                mask = mask (i > 1 ? "." : "") m
+            }
+            print net " mask " mask
+            exit
+        }'
+}
+
+# sa_out prints the packets that the CHILD SAs have sent, as swanctl counts them.
+sa_out() {
+    "$SWANCTL" --list-sas 2>/dev/null | awk '$1 == "out" {
+        for (i = 2; i < NF; i++) if ($(i + 1) ~ /^packets/) n += $i }
+        END { print n + 0 }'
 }
 
 # charon_pid prints the pid that launchd gives the job's charon.
@@ -183,6 +217,9 @@ preflight() {
     ! pgrep -x charon >/dev/null || die "a charon runs, which the trials would take for theirs"
     UPLINK=$(route_link default)
     [ -n "$UPLINK" ] || die "no default route: the Mac is on no network"
+    UPLINK_ADDR=$(ipconfig getifaddr "$UPLINK")
+    [ -n "$UPLINK_ADDR" ] || die "$UPLINK has no IPv4 address"
+    UPLINK_NET=$(uplink_net "$UPLINK")
     say "Trying $("$IKEWARD" --version 2>&1 | head -n 1) on $(sw_vers -productVersion), uplink $UPLINK"
 }
 
