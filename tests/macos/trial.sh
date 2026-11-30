@@ -161,19 +161,23 @@ uplink_clear() {
     echo "src host $UPLINK_ADDR and dst net $1 and not dst net $UPLINK_NET"
 }
 
-# uplink_net prints the subnet of the link $1 as tcpdump takes it: ADDRESS mask NETMASK.
+# uplink_net prints the subnet of the link $1 as tcpdump takes it: NETWORK mask NETMASK. libpcap
+# refuses an address with host bits set, so the address is masked to its network.
 uplink_net() {
     ifconfig "$1" | awk '
-        function dotted(h, i, d, o) {
-            h = substr(h, 3)
-            for (i = 1; i <= 8; i += 2) {
-                d = (index("0123456789abcdef", substr(h, i, 1)) - 1) * 16
-                d += index("0123456789abcdef", substr(h, i + 1, 1)) - 1
-                o = o (i > 1 ? "." : "") d
+        function hex(c) { return index("0123456789abcdef", c) - 1 }
+        $1 == "inet" && $3 == "netmask" {
+            split($2, a, ".")
+            h = substr($4, 3)
+            for (i = 1; i <= 4; i++) {
+                m = hex(substr(h, 2 * i - 1, 1)) * 16 + hex(substr(h, 2 * i, 1))
+                n = a[i] - a[i] % (256 - m)
+                net = net (i > 1 ? "." : "") n
+                mask = mask (i > 1 ? "." : "") m
             }
-            return o
-        }
-        $1 == "inet" && $3 == "netmask" { print $2 " mask " dotted($4); exit }'
+            print net " mask " mask
+            exit
+        }'
 }
 
 # sa_out prints the packets that the CHILD SAs have sent, as swanctl counts them.
