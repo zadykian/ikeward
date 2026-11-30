@@ -30,14 +30,16 @@ removes them.`
 var macOSOffLong = `Stop the VPN, as root, whether charon runs or not. off writes its mark,
 ` + host.StopMark + `, so that updown removes each grant's route at once.
 It ends the IKE SA, boots charon's job, ` + files.MacOSLabel + `,
-out of launchd, and removes the routes that outlive it. Then it removes what
+out of launchd, and waits for launchd to drop the job. It removes the socket
+charon left and the routes that outlive it. Then it removes what
 ` + onoff.Record + ` names: the files of /etc/resolver that ikeward
 wrote, and each floor that is still a reject route.
 
 --keep-floors leaves the floors, which keep the remote network's ranges off the
-uplink, and a later off removes them. off keeps them too where a charon still
-answers on ` + files.MacOSSocket + ` once launchd booted the job out, and
-exits 1.`
+uplink, and a later off removes them. off keeps them too, and exits 1, where a
+charon still answers on ` + files.MacOSSocket + ` once launchd booted the job
+out, where launchd still holds the job 5 s after, or where off cannot remove the
+socket.`
 
 // macOSUninstallLong is uninstall's help on macOS, a variable, as it shows the records' paths.
 var macOSUninstallLong = `Remove what install wrote, as root. uninstall first stops the VPN as
