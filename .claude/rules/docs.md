@@ -14,6 +14,8 @@ What each document holds. How to write them is in the `writing` skill and [writi
 - The README's install commands are those `tests/installer` runs, each block on its own, as its
   package comment says. They change together.
 - `docs/` holds what the README leaves out, a page per topic, each linking back to the README:
+  - [comparison.md](../../docs/comparison.md): what ikeward adds to strongSwan's swanctl, and
+    what swanctl does that ikeward does not.
   - [status.md](../../docs/status.md): status's checks, and the remote network's names while the
     tunnel is down. The server's networks inside the remote network's, strongSwan's own retries,
     and the watchdog's repairs and exit status.
