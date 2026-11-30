@@ -8,9 +8,10 @@ paths:
 What each document holds. How to write them is in the `writing` skill and [writing.md](writing.md).
 
 - [README.md](../../README.md) is the overview.
-  It says what ikeward is for and whom it suits, what it needs, and how to install, set up and run
-  it, on a Mac too. Then come the routing, the limits, security, and how to uninstall it. Its
-  `More` gives a line per topic, linking the topic's page in `docs/`, and links the files below.
+  It says what ikeward is for and whom it suits, and in short why, beside swanctl and macOS's
+  client. It then says what ikeward needs, and how to install, set up and run it, on a Mac too.
+  Then come the routing, the limits, security, and how to uninstall it. Its `More` gives a line
+  per topic, linking the topic's page in `docs/`, and links the files below.
 - The README's install commands are those `tests/installer` runs, each block on its own, as its
   package comment says. They change together.
 - `docs/` holds what the README leaves out, a page per topic, each linking back to the README:

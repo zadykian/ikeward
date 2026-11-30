@@ -12,6 +12,21 @@ its containers or its WireGuard peers. The VPN server logs clients in by certifi
 Libreswan server that `ikev2setup.sh` sets up does, and grants the remote network's ranges alone,
 by [split tunneling][st]. The integration test runs a strongSwan server in its place.
 
+## Why
+
+strongSwan's swanctl can put a server on the VPN, from settings written by hand, and macOS's own
+client a Mac, from the profile's `.mobileconfig`. ikeward adds:
+
+- the profile's `.sswan` and `.p12`, read as they are;
+- the ranges the VPN server grants, and those alone, routed through the tunnel;
+- the remote network's names, sent to its resolver alone, through the tunnel;
+- floors, which keep the remote network's traffic off the uplink while the tunnel is down;
+- on a server, a NAT rule that takes containers and forwarded networks through the tunnel, and a
+  watchdog that checks the tunnel, the routing and DNS, and mends them.
+
+[What ikeward adds](docs/comparison.md) says how, and what swanctl and macOS's client do that
+ikeward does not.
+
 ## What it needs
 
 - Linux on amd64 or arm64 with `apt-get`, systemd, and systemd-networkd and systemd-resolved
