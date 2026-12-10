@@ -14,7 +14,7 @@ documentation ranges and `example.test`. Replace the real ones in a log before y
 
 ## A pull request
 
-- Commits and pull requests as the [atomic-commits][atomic] skill cuts and writes them. Each
+- Commits and pull requests as the [commits][c] and [pull-requests][p] skills write them. Each
   commit passes `make check` and `make lint` with no finding, warnings included, and its tests
   cover what it adds. [The checks](docs/checks.md) says what each gate checks, and how a finding
   is settled: fixed, never turned off. Without the maintainer's list of employers' terms,
@@ -48,7 +48,8 @@ maintainer, [@zadykian](https://github.com/zadykian).
 ikeward is under the [MIT license](LICENSE). A contribution is under it too.
 
 [sig]: https://docs.github.com/authentication/managing-commit-signature-verification/signing-commits
-[atomic]: https://github.com/zadykian/toolkit/blob/main/skills/atomic-commits/SKILL.md
+[c]: https://github.com/zadykian/toolkit/blob/main/skills/commits/SKILL.md
+[p]: https://github.com/zadykian/toolkit/blob/main/skills/pull-requests/SKILL.md
 [toolkit]: https://github.com/zadykian/toolkit
 [writing]: https://github.com/zadykian/toolkit/blob/main/skills/writing/SKILL.md
 [covenant]: https://www.contributor-covenant.org/version/2/1/code_of_conduct/

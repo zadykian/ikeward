@@ -273,9 +273,11 @@ Each rule links where its reason lives: a docs page, a comment or a CI job.
 
 ## Commits
 
-Commits and pull requests follow the
-[atomic-commits](https://github.com/zadykian/toolkit/blob/main/skills/atomic-commits/SKILL.md)
-skill of `flow`. Each commit passes `make check` and `make lint`.
+Commits follow the
+[commits](https://github.com/zadykian/toolkit/blob/main/skills/commits/SKILL.md)
+skill, and pull requests the
+[pull-requests](https://github.com/zadykian/toolkit/blob/main/skills/pull-requests/SKILL.md)
+skill, both of `flow`. Each commit passes `make check` and `make lint`.
 
 ## Where else to look
 
