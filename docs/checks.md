@@ -22,7 +22,8 @@ a gate that fails, so its log shows each one that does.
 - `golangci-lint`: the linters `.golangci.yml` sets, once `golangci-lint config verify` has
   checked that file. They read the module as built for the host, then for darwin/arm64.
 - `sizecheck`: `tools/sizecheck`, the size caps. A Go, Markdown, YAML or shell file has 300 lines
-  at most.
+  at most, and a `CLAUDE.md`, an `AGENTS.md` or a file of `.claude/rules/` 200, as an agent reads
+  it into each session.
 - `vale`: `tools/valecheck`, Vale on the Markdown files and on the Go comments, with `.vale.ini`
   alone. It sets three rules, each an error: sentences of 30 words at most, no wordy phrase, no
   needless variant. A comment that turns a gate off fails it too ([a finding](#a-finding)).

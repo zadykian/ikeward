@@ -20,6 +20,32 @@ func TestMeasure(t *testing.T) {
 	}
 }
 
+// capOfTests are paths, and the cap of the lines of each.
+var capOfTests = []struct {
+	path string
+	want int
+}{
+	{"CLAUDE.md", maxAgent},
+	{".claude/CLAUDE.md", maxAgent},
+	{"docs/AGENTS.md", maxAgent},
+	{".claude/rules/tests.md", maxAgent},
+	{".claude/rules/a/b.md", maxAgent},
+	{".claude/rules/notes.txt", maxLines},
+	{".claude/notes.md", maxLines},
+	{"README.md", maxLines},
+	{"NOTCLAUDE.md", maxLines},
+	{"main.go", maxLines},
+}
+
+func TestCapOf(t *testing.T) {
+	t.Parallel()
+	for _, tt := range capOfTests {
+		if got := capOf(tt.path); got != tt.want {
+			t.Errorf("capOf(%q) = %d, want %d", tt.path, got, tt.want)
+		}
+	}
+}
+
 // checkedTests are files by their path and first line, and whether sizecheck checks each.
 var checkedTests = []struct {
 	path, first string

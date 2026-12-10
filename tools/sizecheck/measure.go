@@ -10,8 +10,12 @@ import (
 	"strings"
 )
 
-// maxLines is the cap of a file's lines.
-const maxLines = 300
+// The caps of a file's lines: maxAgent for an agent context file, which an agent reads into each
+// session, and maxLines for any other.
+const (
+	maxLines = 300
+	maxAgent = 200
+)
 
 // A finding is a line of sizecheck's report, PATH:LINE: msg.
 type finding struct {
@@ -36,6 +40,17 @@ func checked(path string, src []byte) bool {
 		}
 	}
 	return script(path, src)
+}
+
+// capOf returns the cap of the lines of the file at path. A CLAUDE.md, an AGENTS.md and a Markdown
+// file of .claude/rules/ take maxAgent, and any other maxLines.
+func capOf(path string) int {
+	name := path[strings.LastIndex(path, "/")+1:]
+	rule := strings.HasPrefix(path, ".claude/rules/") && strings.HasSuffix(path, ".md")
+	if name == "CLAUDE.md" || name == "AGENTS.md" || rule {
+		return maxAgent
+	}
+	return maxLines
 }
 
 // script returns whether the file at path with contents src is a shell script, by its name or its

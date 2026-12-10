@@ -4,11 +4,12 @@
 //
 //	go run ./tools/sizecheck [-scripts] [FILE...]
 //
-// Every Go, Markdown, YAML and shell file is at most 300 lines. It checks the files git lists, new
-// ones included, or those of them a FILE names. It passes over the vendored files under
-// .vale/styles, which a bump replaces whole. With -scripts, it prints the shell scripts among them
-// instead, for make vet to check. Findings go to stdout as PATH:LINE: message. The exit status is 1
-// for a finding, and 2 for a usage or setup error, which go run reports as 1.
+// Every Go, Markdown, YAML and shell file is at most 300 lines, and a CLAUDE.md, an AGENTS.md or a
+// file of .claude/rules/ at most 200. It checks the files git lists, new ones included, or those of
+// them a FILE names. It passes over the vendored files under .vale/styles, which a bump replaces
+// whole. With -scripts, it prints the shell scripts among them instead, for make vet to check.
+// Findings go to stdout as PATH:LINE: message. The exit status is 1 for a finding, and 2 for a
+// usage or setup error, which go run reports as 1.
 package main
 
 import (
@@ -56,9 +57,9 @@ func run(dir string, args []string, stdout, stderr *strings.Builder) int {
 	}
 	var findings []finding
 	for _, f := range files {
-		if n := measure(f.src); n > maxLines && checked(f.path, f.src) {
+		if n, most := measure(f.src), capOf(f.path); n > most && checked(f.path, f.src) {
 			findings = append(findings, finding{path: f.path, line: 1,
-				msg: fmt.Sprintf("%d lines, over the cap of %d", n, maxLines)})
+				msg: fmt.Sprintf("%d lines, over the cap of %d", n, most)})
 		}
 	}
 	for _, f := range findings {
