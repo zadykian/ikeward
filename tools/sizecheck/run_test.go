@@ -58,6 +58,16 @@ var runSteps = []struct {
 		name: "a new file over the cap", write: map[string]string{"ci.yaml": lines(301)}, status: 1,
 		stdout: "ci.yaml:1: 301 lines, over the cap of 300\n",
 	},
+	{
+		name: "agent context files over their cap",
+		write: map[string]string{
+			"ci.yaml": "", "CLAUDE.md": lines(201), "docs/AGENTS.md": lines(200),
+			".claude/rules/a.md": lines(201), ".claude/notes.md": lines(201),
+		},
+		status: 1,
+		stdout: ".claude/rules/a.md:1: 201 lines, over the cap of 200\n" +
+			"CLAUDE.md:1: 201 lines, over the cap of 200\n",
+	},
 }
 
 // TestRun runs sizecheck in a repository that holds, besides its files, a nested repository and
