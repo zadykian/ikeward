@@ -26,7 +26,7 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: zadykian/toolkit/actions/commits@acff423289b9b7ee35606d2954de15ce751b80d9 # v9.0.0
-      - uses: zadykian/toolkit/actions/pull-requests@acff423289b9b7ee35606d2954de15ce751b80d9 # v9.0.0
-      - uses: zadykian/toolkit/actions/pr-description@acff423289b9b7ee35606d2954de15ce751b80d9 # v9.0.0
-      - uses: zadykian/toolkit/actions/banned-terms@acff423289b9b7ee35606d2954de15ce751b80d9 # v9.0.0
+      - uses: zadykian/toolkit/actions/commits@627b0c0858c390b30cf05c77b39ea3b52e6eb9e8 # v10.0.0
+      - uses: zadykian/toolkit/actions/pull-requests@627b0c0858c390b30cf05c77b39ea3b52e6eb9e8 # v10.0.0
+      - uses: zadykian/toolkit/actions/pr-description@627b0c0858c390b30cf05c77b39ea3b52e6eb9e8 # v10.0.0
+      - uses: zadykian/toolkit/actions/banned-terms@627b0c0858c390b30cf05c77b39ea3b52e6eb9e8 # v10.0.0
