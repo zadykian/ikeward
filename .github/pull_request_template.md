@@ -6,6 +6,6 @@
 
 ## Changes
 
-<!-- One bullet per high-level change, said by behavior, not by file. -->
+<!-- One bullet per high-level change, said by behavior, not by file. Views may follow. -->
 
 <!-- Where the title has !, end with: BREAKING CHANGE: what changed, and what callers must do. -->
