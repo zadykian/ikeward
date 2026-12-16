@@ -48,6 +48,27 @@ func TestMacOSInstallCommand(t *testing.T) {
 	}
 }
 
+// macOS's install takes the .sswan alone, and reads the key from it.
+func TestMacOSInstallSSwanAlone(t *testing.T) {
+	f, err := newMacSystem(t.TempDir(), "secret\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := append([]string{"install"}, sswanArgs(writeProfile(t, "secret"))...)
+	if err := run(append(args, "--dns", "192.0.2.10", "--domain", "example.test", "--floor",
+		"10.88.0.0/16"), f.system); err != nil {
+		t.Fatal(err)
+	}
+	key := files.MacOSSwanctl + "/private/client-key.pem"
+	if _, _, err := host.Root(f.root).Read(key); err != nil {
+		t.Errorf("install wrote no %s: %v", key, err)
+	}
+	want := "from client.sswan's local.p12, which has a password\n"
+	if got := f.out.String(); !strings.Contains(got, want) {
+		t.Errorf("the output lacks %q:\n%s", want, got)
+	}
+}
+
 // macOS's install takes at least one --floor, and refuses a /32, as a mistake on the command
 // line. It writes nothing then.
 func TestMacOSInstallFloors(t *testing.T) {
@@ -118,7 +139,7 @@ func TestMacOSInstallHelp(t *testing.T) {
 		t.Fatal(err)
 	}
 	help := f.out.String()
-	for _, want := range []string{"--floor CIDR...", "brew install strongswan",
+	for _, want := range []string{"[--p12 FILE]", "--floor CIDR...", "brew install strongswan",
 		files.MacOSSettings} {
 		if !strings.Contains(help, want) {
 			t.Errorf("the help lacks %q:\n%s", want, help)

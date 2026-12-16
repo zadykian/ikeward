@@ -11,10 +11,15 @@ import (
 	"github.com/zadykian/ikeward/internal/host"
 )
 
-// installArgs are install's arguments with the profile's files in dir, the remote network's
-// values, then more.
+// installArgs are install's arguments with the profile's files in dir, as installWith gives them.
 func installArgs(dir string, more ...string) []string {
-	args := append([]string{"install"}, profileArgs(dir)...)
+	return installWith(profileArgs(dir), more...)
+}
+
+// installWith are install's arguments with named, the flags for the profile's files, the remote
+// network's values, then more.
+func installWith(named []string, more ...string) []string {
+	args := append([]string{"install"}, named...)
 	args = append(args, "--dns", "192.0.2.10", "--domain", "example.test", "--floor",
 		"10.88.0.0/16")
 	return append(args, more...)

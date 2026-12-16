@@ -119,10 +119,11 @@ const sswanText = `{
 }
 `
 
-// newSSwan makes a .sswan for p12, which change, if not nil, edits as a JSON object first.
+// newSSwan makes a .sswan for p12, whose last line a newline ends too, as ikev2setup.sh writes it.
+// change, if not nil, edits it as a JSON object first.
 func newSSwan(t *testing.T, p12 []byte, change func(map[string]any)) []byte {
 	t.Helper()
-	data := fmt.Appendf(nil, sswanText, wrap(base64.StdEncoding.EncodeToString(p12), `\n`))
+	data := fmt.Appendf(nil, sswanText, wrap(base64.StdEncoding.EncodeToString(p12), `\n`)+`\n`)
 	if change == nil {
 		return data
 	}

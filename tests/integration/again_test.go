@@ -29,10 +29,11 @@ var takeUp = []string{
 	"systemctl start " + install.Timer,
 }
 
-// installAgain runs install as the install step did, with every check of status passing. A dry run
-// plans nothing, and one with --all-steps plans takeUp. With the watchdog's timer disabled by hand,
-// a dry run plans enableStep alone, and install runs it alone. Each run takes --exit-code, which
-// exits exitChanged where something would change or did, and 0 otherwise.
+// installAgain runs install with the values of the install step, and the .p12 too, with every check
+// of status passing. A dry run plans nothing, as the .p12 gives the files that the .sswan alone
+// gave, and one with --all-steps plans takeUp. With the watchdog's timer disabled by hand, a dry
+// run plans enableStep alone, and install runs it alone. Each run takes --exit-code, which exits
+// exitChanged where something would change or did, and 0 otherwise.
 func (s *stack) installAgain(t *testing.T) {
 	s.nothingDue(t, "on a healthy install")
 

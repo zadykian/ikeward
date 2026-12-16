@@ -29,6 +29,14 @@ var parseErrors = []struct {
 	{"a .mobileconfig named apart from the .p12", func(i *issued) {
 		i.mobileconfig.Name = "client.P12.mobileconfig"
 	}, "client.p12 and client.P12.mobileconfig are not named alike"},
+	{"a name no file name is built on, of the .sswan alone", func(i *issued) {
+		i.dropP12(nil)
+		i.sswan.Name, i.mobileconfig = "my client.sswan", File{}
+	}, `my client.sswan: "my client" is not a name ikeward builds file names on`},
+	{"a .mobileconfig named apart from the .sswan, and no .p12", func(i *issued) {
+		i.dropP12(nil)
+		i.mobileconfig.Name = "other.mobileconfig"
+	}, "client.sswan and other.mobileconfig are not named alike, as one profile's files are"},
 	{"a .sswan that is not JSON", func(i *issued) {
 		i.sswan.Data = []byte("type = ikev2-cert")
 	}, "client.sswan: not the JSON of a .sswan: invalid character"},
@@ -56,6 +64,12 @@ var parseErrors = []struct {
 		i.setP12(pkcs12.LegacyDES, i.pki.cert, []*x509.Certificate{other}, "")
 		i.mobileconfig = File{}
 	}, "client.p12: the CA that issued its certificate, CN=Test VPN CA,O=Test VPN, " +
+		"is not in it, and no .mobileconfig was given"},
+	{"the CA nowhere, with no .p12 and no .mobileconfig", func(i *issued) {
+		i.setP12(pkcs12.LegacyDES, i.pki.cert, nil, "")
+		i.dropP12(nil)
+		i.mobileconfig = File{}
+	}, "client.sswan's local.p12: the CA that issued its certificate, CN=Test VPN CA,O=Test VPN, " +
 		"is not in it, and no .mobileconfig was given"},
 	{"the CA nowhere", func(i *issued) {
 		i.setP12(pkcs12.LegacyDES, i.pki.cert, nil, "")
@@ -95,6 +109,10 @@ var parseErrors = []struct {
 		i.mobileconfig = File{}
 	}, "client.p12: the CA CN=Test VPN CA,O=Test VPN is there, but its key usage leaves out " +
 		"signing certificates"},
+	{"a local.p12 that is no .p12, and no .p12", func(i *issued) {
+		i.p12.Data = []byte("not a .p12")
+		i.dropP12(nil)
+	}, "client.sswan's local.p12: pkcs12: error reading P12 data"},
 	{"another CA in remote.cert", func(i *issued) {
 		i.setRemote(newCA(i.t, "Other CA", ecKey(i.t)))
 	}, "client.sswan: remote.cert holds the CA CN=Other CA,O=Test VPN, not CN=Test VPN CA," +
@@ -117,6 +135,42 @@ func TestParseErrors(t *testing.T) {
 			_, err := Parse(i.files(), noPassword(t))
 			if err == nil || !strings.HasPrefix(err.Error(), test.want) {
 				t.Errorf("Parse: %v, want %s", err, test.want)
+			}
+		})
+	}
+}
+
+// TestParseNoKey checks the errors of a .sswan given alone whose local.p12 gives no key. They hold
+// nothing of the field, which could be the key's.
+func TestParseNoKey(t *testing.T) {
+	missing := "client.sswan holds no local.p12, and no .p12 was given"
+	for _, test := range []struct {
+		name    string
+		change  func(map[string]any)
+		want    string
+		missing bool
+	}{
+		{"missing", func(object map[string]any) {
+			delete(object["local"].(map[string]any), "p12")
+		}, missing, true},
+		{"no local", func(object map[string]any) { delete(object, "local") }, missing, true},
+		{"empty", embedded(""), missing, true},
+		{"blank", embedded(" \n\t"), missing, true},
+		{"null", embedded(nil), missing, true},
+		{"no string", embedded([]string{"c2VjcmV0"}),
+			"client.sswan's local.p12 is not a string", false},
+		{"not Base64", embedded("c2VjcmV0 secret"),
+			"client.sswan's local.p12 is not Base64: illegal base64 data at input byte 8", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			i := newIssued(t, newPKI(t, ecKey))
+			i.dropP12(test.change)
+			_, err := Parse(i.files(), noPassword(t))
+			if err == nil || err.Error() != test.want {
+				t.Errorf("Parse: %v, want %s", err, test.want)
+			}
+			if got := errors.Is(err, ErrNoP12); got != test.missing {
+				t.Errorf("the error is ErrNoP12: %t, want %t", got, test.missing)
 			}
 		})
 	}
@@ -145,6 +199,13 @@ func TestPasswordErrors(t *testing.T) {
 			_, err := Parse(i.files(), test.password)
 			if err == nil || err.Error() != test.want {
 				t.Errorf("Parse: %v, want %s", err, test.want)
+			}
+
+			i.dropP12(nil)
+			want := strings.Replace(test.want, "client.p12", "client.sswan's local.p12", 1)
+			_, err = Parse(i.files(), test.password)
+			if err == nil || err.Error() != want {
+				t.Errorf("Parse of the .sswan alone: %v, want %s", err, want)
 			}
 		})
 	}

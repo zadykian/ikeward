@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/spf13/cobra"
 
@@ -46,9 +47,12 @@ A step runs only where it is due, and install says why. It is due where:
 The profile's files are those ikev2setup.sh writes, named alike, each given
 by its path:
 
-  - --p12 FILE: NAME.p12, the client's key and certificate. NAME names the
-    files install writes;
-  - --sswan FILE: NAME.sswan, which names the VPN server and the proposals;
+  - --sswan FILE: NAME.sswan, which names the VPN server and the proposals, and
+    holds the client's key and certificate. NAME names the files install
+    writes;
+  - --p12 FILE: NAME.p12, the client's key and certificate. Optional: the
+    .sswan holds the same file in local.p12. Where both are given, this one is
+    read;
   - --mobileconfig FILE: NAME.mobileconfig, read only where neither the .p12
     nor the .sswan holds the CA. Leave it out otherwise.
 
@@ -98,7 +102,7 @@ Without it, install exits 0 where it succeeds. Either way, it exits 1 where it
 fails, and 2 for a mistake on the command line.`
 
 // installUse is install's usage on Linux.
-const installUse = "install --p12 FILE --sswan FILE [--mobileconfig FILE] --dns ADDR\n" +
+const installUse = "install --sswan FILE [--p12 FILE] [--mobileconfig FILE] --dns ADDR\n" +
 	"      --domain NAME... [--probe NAME] [--floor CIDR]... [--dry-run]\n" +
 	"      [--all-steps] [--exit-code]"
 
@@ -134,8 +138,9 @@ func newInstall(sys system) *cobra.Command {
 			return err
 		},
 	}
-	command.Flags().StringVar(&f.named.p12, "p12", "", "the client profile's .p12 `FILE`")
 	command.Flags().StringVar(&f.named.sswan, "sswan", "", "the client profile's .sswan `FILE`")
+	command.Flags().StringVar(&f.named.p12, "p12", "",
+		"the client profile's .p12 `FILE` (default the .sswan's local.p12)")
 	command.Flags().StringVar(&f.named.mobileconfig, "mobileconfig", "",
 		"the client profile's .mobileconfig `FILE`, for its CA")
 	command.Flags().StringVar(&f.given.dns, "dns", "",
@@ -156,8 +161,8 @@ func newInstall(sys system) *cobra.Command {
 // install installs the VPN as f asks, on command's output. It returns whether it changed the
 // system, or in a dry run would.
 func (s system) install(command *cobra.Command, f installFlags) (bool, error) {
-	if f.named.p12 == "" || f.named.sswan == "" {
-		return false, usageError{errors.New("install needs --p12 FILE and --sswan FILE"), command}
+	if f.named.sswan == "" {
+		return false, usageError{errors.New("install needs --sswan FILE"), command}
 	}
 	settings, err := f.given.settings(s.os)
 	if err != nil {
@@ -174,6 +179,9 @@ func (s system) install(command *cobra.Command, f installFlags) (bool, error) {
 		return false, err
 	}
 	p, err := profile.Parse(read, s.password)
+	if errors.Is(err, profile.ErrNoP12) {
+		return false, fmt.Errorf("%w: give one by --p12 FILE", err)
+	}
 	if err != nil {
 		return false, err
 	}

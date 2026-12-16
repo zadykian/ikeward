@@ -18,7 +18,7 @@ strongSwan server in its place.
 strongSwan's swanctl can put a server on the VPN, from settings written by hand, and macOS's own
 client a Mac, from the profile's `.mobileconfig`. ikeward adds:
 
-- the profile's `.sswan` and `.p12`, read as they are;
+- the profile's `.sswan`, read unedited;
 - the ranges the VPN server grants, and those alone, routed through the tunnel;
 - the remote network's names, sent to its resolver alone, through the tunnel;
 - floors, which keep the remote network's traffic off the uplink while the tunnel is down;
@@ -36,7 +36,7 @@ ikeward does not.
 - Or macOS on arm64, with Homebrew's strongSwan, which
   [the trials on a Mac](docs/macos-trial.md) passed on at macOS 27.
 - Root, and `curl` and `sha256sum` for the installer, or `shasum` on macOS.
-- The profile's `.p12` and `.sswan`, as [the profile](docs/profile.md) says.
+- The profile's `.sswan`, as [the profile](docs/profile.md) says.
 - A resolver inside the remote network's ranges, and the domains it answers for.
 
 ## Install
@@ -86,7 +86,7 @@ as root. Install it, then ikeward as above, from a root shell, as `sudo -s` open
 
 ```sh
 brew install strongswan
-sudo /usr/local/sbin/ikeward install --p12 vpnclient.p12 --sswan vpnclient.sswan \
+sudo /usr/local/sbin/ikeward install --sswan vpnclient.sswan \
     --dns 10.88.0.53 --domain example.internal --floor 10.88.0.0/16
 sudo /usr/local/sbin/ikeward on          # sets the floors, starts charon, waits for status
 sudo /usr/local/sbin/ikeward status      # the checks; exits 5 where the VPN is off
@@ -105,7 +105,7 @@ up a change of its files. Nothing starts the VPN at boot, and no watchdog runs: 
 On a server, as root, give `install` the profile and the remote network's values:
 
 ```sh
-ikeward install --p12 vpnclient.p12 --sswan vpnclient.sswan --dns 10.88.0.53 \
+ikeward install --sswan vpnclient.sswan --dns 10.88.0.53 \
     --domain example.internal --floor 10.88.0.0/16
 ```
 

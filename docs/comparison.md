@@ -10,8 +10,8 @@ ikeward runs strongSwan's charon from swanctl's files, as a server set up by han
 it for its SAs through VICI. What it adds lies around the connection:
 
 - **The profile.** swanctl reads no `.sswan`, so each of its values goes into `swanctl.conf` by
-  hand. `install` reads the `.sswan` and the `.p12` as they are, refuses a profile it cannot use,
-  and writes the connection and the credentials, as [the profile](profile.md) says.
+  hand. `install` reads the `.sswan` unedited, refuses a profile it cannot use, and writes the
+  connection and the credentials, as [the profile](profile.md) says.
 - **The routes.** charon routes no SA with an interface ID, as the tunnel's SAs on `ikeward0`
   have. `updown` routes each range the VPN server grants through `ikeward0`. It refuses one wider
   than `/8`, or one that holds the VPN server's address, as [the routes](nat.md#the-routes) says.

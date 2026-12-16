@@ -41,6 +41,13 @@ func (i *issued) setRemote(cert *x509.Certificate) {
 		remote("cert", base64.StdEncoding.EncodeToString(cert.Raw)))
 }
 
+// dropP12 leaves the key to the .sswan alone: its local.p12 holds i's .p12, and change, if not
+// nil, edits the .sswan.
+func (i *issued) dropP12(change func(map[string]any)) {
+	i.sswan.Data = newSSwan(i.t, i.p12.Data, change)
+	i.p12 = File{}
+}
+
 // caLike makes a CA with the name of i's, and key, from a template change edits if not nil.
 func caLike(i *issued, key crypto.Signer, change func(*x509.Certificate)) *x509.Certificate {
 	i.t.Helper()
@@ -155,6 +162,78 @@ func TestParse(t *testing.T) {
 	}
 }
 
+// TestParseSSwanAlone reads profiles with no .p12, whose key comes from the .sswan's local.p12.
+func TestParseSSwanAlone(t *testing.T) {
+	const source = "client.sswan's local.p12"
+	for _, test := range []struct {
+		name     string
+		change   func(*issued)
+		password string // What Password gives, where local.p12 has a password.
+		keyFile  string
+		caFile   string
+	}{
+		{"as ikev2setup.sh issues it", func(i *issued) { i.dropP12(nil) }, "", source, source},
+		{"with a password", func(i *issued) {
+			i.setP12(pkcs12.Modern2023, i.pki.cert, []*x509.Certificate{i.pki.ca}, "pass word")
+			i.dropP12(nil)
+		}, "pass word", source, source},
+		{"with local.p12 on one line", func(i *issued) {
+			i.dropP12(embedded(base64.StdEncoding.EncodeToString(i.p12.Data)))
+		}, "", source, source},
+		{"with its extension in capitals", func(i *issued) {
+			i.dropP12(nil)
+			i.sswan.Name = "client.SSWAN"
+		}, "", "client.SSWAN's local.p12", "client.SSWAN's local.p12"},
+		{"with the CA in remote.cert only", func(i *issued) {
+			i.setP12(pkcs12.LegacyDES, i.pki.cert, nil, "")
+			i.dropP12(remote("cert", base64.StdEncoding.EncodeToString(i.pki.ca.Raw)))
+		}, "", source, "client.sswan"},
+		{"with the CA in the .mobileconfig only", func(i *issued) {
+			i.setP12(pkcs12.LegacyDES, i.pki.cert, nil, "")
+			i.dropP12(nil)
+		}, "", source, "client.mobileconfig"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			i := newIssued(t, newPKI(t, ecKey))
+			test.change(i)
+			password := noPassword(t)
+			if test.password != "" {
+				password = func() (string, error) { return test.password, nil }
+			}
+			p, err := Parse(i.files(), password)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if p.Password != (test.password != "") {
+				t.Errorf("Password %t, with the password %q", p.Password, test.password)
+			}
+			checkProfile(t, p, i.pki, test.keyFile, test.caFile)
+		})
+	}
+}
+
+// TestParseP12Wins gives a .p12 beside a .sswan whose local.p12 is another, broken, no string or
+// empty: the key is the .p12's, and nothing is said of local.p12.
+func TestParseP12Wins(t *testing.T) {
+	other := newIssued(t, newPKI(t, ecKey))
+	for name, value := range map[string]any{
+		"another":   base64.StdEncoding.EncodeToString(other.p12.Data),
+		"broken":    "not Base64",
+		"no string": []string{"a line", "another"},
+		"empty":     "",
+	} {
+		t.Run(name, func(t *testing.T) {
+			i := newIssued(t, newPKI(t, ecKey))
+			i.sswan.Data = newSSwan(t, nil, embedded(value))
+			p, err := Parse(i.files(), noPassword(t))
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkProfile(t, p, i.pki, "client.p12", "client.p12")
+		})
+	}
+}
+
 // checkProfile checks what Parse read of a profile made of pki, with the key and the certificate
 // from keyFile, and the CA from caFile.
 func checkProfile(t *testing.T, p *Profile, pki testPKI, keyFile, caFile string) {
@@ -191,10 +270,22 @@ func TestSummary(t *testing.T) {
 		t.Errorf("Summary:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 
+	i.dropP12(nil)
+	if p, err = Parse(i.files(), nil); err != nil {
+		t.Fatal(err)
+	}
+	for n, line := range want {
+		want[n] = strings.Replace(line, "client.p12", "client.sswan's local.p12", 1)
+	}
+	if got := p.Summary(); !slices.Equal(got, want) {
+		t.Errorf("Summary:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+
 	p.Password, p.KeyFile, p.CAFile, p.LocalID = true, "client.P12", "client.mobileconfig",
 		"client@example.org"
-	want[2] = strings.Replace(want[2], "client.p12, which has no", "client.P12, which has a", 1)
-	want[3] = strings.Replace(want[3], "client.p12", "client.mobileconfig", 1)
+	want[2] = strings.Replace(want[2], "client.sswan's local.p12, which has no",
+		"client.P12, which has a", 1)
+	want[3] = strings.Replace(want[3], "client.sswan's local.p12", "client.mobileconfig", 1)
 	want = append(want, "client identity client@example.org")
 	if got := p.Summary(); !slices.Equal(got, want) {
 		t.Errorf("Summary:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
