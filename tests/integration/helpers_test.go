@@ -31,22 +31,20 @@ const (
 	aroundRemote     = "192.0.2.0/23"
 )
 
-// installWith runs ikeward install as install does, with the remote network's values, and args too.
-// It ends the test where install fails.
-func (s *stack) installWith(t *testing.T, args ...string) {
-	t.Helper()
-	if _, code := s.installExit(t, args...); code != 0 {
-		t.Fatalf("install exits %d", code)
-	}
-}
-
-// installExit runs ikeward install as installWith does, and returns what it printed and its exit
-// status. It ends the test where install did not run to an exit status.
+// installExit runs ikeward install with the .p12 and the .sswan, the remote network's values, and
+// args too. It returns what install printed and its exit status, as installSSwan does.
 func (s *stack) installExit(t *testing.T, args ...string) (string, int) {
 	t.Helper()
-	out, err := s.run(t, password+"\n", append([]string{files.Binary, "install", "--p12",
-		clientP12, "--sswan", clientSSwan, "--dns", resolver, "--domain", domain, "--floor", given,
-		"--floor", aroundRemote}, args...)...)
+	return s.installSSwan(t, append([]string{"--p12", clientP12}, args...)...)
+}
+
+// installSSwan is installExit with no --p12: install reads the key from the .sswan alone. It ends
+// the test where install did not run to an exit status.
+func (s *stack) installSSwan(t *testing.T, args ...string) (string, int) {
+	t.Helper()
+	out, err := s.run(t, password+"\n", append([]string{files.Binary, "install", "--sswan",
+		clientSSwan, "--dns", resolver, "--domain", domain, "--floor", given, "--floor",
+		aroundRemote}, args...)...)
 	if err == nil {
 		t.Log(out)
 		return out, 0

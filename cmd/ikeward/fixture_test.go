@@ -11,8 +11,12 @@ import (
 
 // profileArgs are install's flags for the profile's files in dir, client.p12 and client.sswan.
 func profileArgs(dir string) []string {
-	return []string{"--p12", filepath.Join(dir, "client.p12"), "--sswan",
-		filepath.Join(dir, "client.sswan")}
+	return append([]string{"--p12", filepath.Join(dir, "client.p12")}, sswanArgs(dir)...)
+}
+
+// sswanArgs is install's flag for client.sswan in dir, the profile's one file that install needs.
+func sswanArgs(dir string) []string {
+	return []string{"--sswan", filepath.Join(dir, "client.sswan")}
 }
 
 // writeProfile writes the files of a profile issued for client, whose .p12 has password, into a

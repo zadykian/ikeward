@@ -128,8 +128,8 @@ func TestCredentialsErrors(t *testing.T) {
 		{"no certificate", &profile.Profile{Name: "client", Key: p.Key, CA: p.CA}, lacking},
 		{"no CA", &profile.Profile{Name: "client", Key: p.Key, Certificate: p.Certificate}, lacking},
 		{"opaque key", &profile.Profile{Name: "client", Key: opaqueKey{}, Certificate: p.Certificate,
-			CA: p.CA}, "cannot write the key of client.p12: x509: unknown key type while marshaling " +
-			"PKCS#8: files.opaqueKey"},
+			CA: p.CA, KeyFile: "client.P12"}, "cannot write the key of client.P12: x509: unknown " +
+			"key type while marshaling PKCS#8: files.opaqueKey"},
 	} {
 		files, err := Credentials(Linux, test.p)
 		if err == nil || files != nil || err.Error() != test.want {

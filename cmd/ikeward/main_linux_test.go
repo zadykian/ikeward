@@ -24,9 +24,11 @@ func TestCommandMistakes(t *testing.T) {
 		want string
 	}{
 		{[]string{"install"},
-			"install needs --p12 FILE and --sswan FILE (see ikeward install --help)"},
+			"install needs --sswan FILE (see ikeward install --help)"},
 		{[]string{"install", "--p12", "x.p12"},
-			"install needs --p12 FILE and --sswan FILE (see ikeward install --help)"},
+			"install needs --sswan FILE (see ikeward install --help)"},
+		{[]string{"install", "--sswan", "x.sswan"},
+			"install needs --dns ADDR and --domain NAME (see ikeward install --help)"},
 		{[]string{"install", "--p12"}, "flag needs an argument: --p12 (see ikeward install --help)"},
 		{[]string{"install", "--profile", "x.zip"},
 			"unknown flag: --profile (see ikeward install --help)"},

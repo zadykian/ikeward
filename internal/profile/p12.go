@@ -10,8 +10,8 @@ import (
 	"software.sslmate.com/src/go-pkcs12"
 )
 
-// readP12 sets p's key and certificate from the .p12 f, asking password for its password where it
-// has one, and returns the other certificates it holds. The password goes into no error.
+// readP12 sets p's key and certificate, and their file, from the .p12 f, and returns the other
+// certificates f holds. Where f has a password, it asks password for it, and puts it in no error.
 func (p *Profile) readP12(f File, password Password) ([]*x509.Certificate, error) {
 	// An empty password also opens a .p12 that has none at all.
 	key, cert, chain, err := pkcs12.DecodeChain(f.Data, "")
@@ -42,7 +42,7 @@ func (p *Profile) readP12(f File, password Password) ([]*x509.Certificate, error
 	if i < 0 {
 		return nil, fmt.Errorf("%s: no certificate in it matches its key", f.Name)
 	}
-	p.Key, p.Certificate = signer, certs[i]
+	p.Key, p.Certificate, p.KeyFile = signer, certs[i], f.Name
 	return slices.Delete(certs, i, i+1), nil
 }
 

@@ -70,8 +70,9 @@ says what it stands for, and [development.md](../../docs/development.md) says ho
   `install_linux_test.go`, install, its dry run, its errors, and its refusal to run as another
   program. `steps_linux_test.go`, install again: the steps due, `--all-steps`, and `--exit-code`'s
   statuses. `flags_linux_test.go`, install's flags, their mistakes, and the floors that hold the VPN
-  server's address. `password_linux_test.go`, the `.p12`'s password. `status_linux_test.go`,
-  `watchdog_linux_test.go`, `updown_linux_test.go` and `routing_linux_test.go` cover their commands.
+  server's address. `password_linux_test.go`, the `.p12`'s password, and `sswan_linux_test.go`, install
+  by the `.sswan` alone. `status_linux_test.go`, `watchdog_linux_test.go`, `updown_linux_test.go`
+  and `routing_linux_test.go` cover their commands.
   `install_macos_test.go` covers install on a fake macOS, and `status_test.go` status's report, its
   exit statuses and macOS's help. `updown_macos_test.go` covers updown's help on macOS, and
   `onoff_test.go` on's and off's flags, their exit statuses, and the help of on, off and uninstall,

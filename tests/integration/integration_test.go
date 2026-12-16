@@ -64,10 +64,11 @@ func TestIntegration(t *testing.T) {
 		t.Run("uninstall", s.uninstall)
 }
 
-// install runs ikeward install with the profile, and the .p12's password on standard input, on a
-// fresh client. Its strongSwan runs as the package ships it, with charon's rule for table 220. That
-// rule must go, with another of that table the step adds. networkd must make files.Link, the
-// tunnel's XFRM interface, with files.InterfaceID.
+// install runs ikeward install with the .sswan alone, and its password on standard input, on a
+// fresh client. The later installs give the .p12 too, and installAgain finds nothing due by it. The
+// client's strongSwan runs as the package ships it, with charon's rule for table 220. That rule
+// must go, with another of that table the step adds. networkd must make files.Link, the tunnel's
+// XFRM interface, with files.InterfaceID.
 func (s *stack) install(t *testing.T) {
 	eventually(t, 30*time.Second, func() error {
 		if rules := s.must(t, "ip", "rule", "show", "table", "220"); !strings.HasPrefix(rules,
@@ -79,7 +80,9 @@ func (s *stack) install(t *testing.T) {
 	// A charon that stops cleanly removes its own rule, as install restarts strongSwan. So a rule
 	// charon doesn't own, with no suppress_prefixlength, checks routing.Foreign against a kernel.
 	s.must(t, "ip", "rule", "add", "pref", "221", "lookup", "220")
-	s.installWith(t)
+	if _, code := s.installSSwan(t); code != 0 {
+		t.Fatalf("install exits %d", code)
+	}
 	if rules := s.must(t, "ip", "rule", "show", "table", "220"); !strings.Contains(rules,
 		"32001:") || strings.Contains(rules, "220:") || strings.Contains(rules, "221:") {
 		t.Errorf("the rules that look up table 220 are not ikeward's alone:\n%s", rules)

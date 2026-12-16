@@ -51,13 +51,13 @@ for the test issues the server's certificate and the client's profile. `ikeward 
 client with that profile, the host as its resolver and `example.test` as its domain. Its floors are
 `10.88.0.0/16`, and `192.0.2.0/23` around the remote network. The test checks that:
 
-- `install`, on a fresh client whose strongSwan runs as shipped, removes strongSwan's rule for table
-  220, and another there that charon doesn't own. Then networkd makes `ikeward0`, an XFRM interface
-  with the interface ID the SAs' policies take;
+- `install`, given the `.sswan` alone on a fresh client whose strongSwan runs as shipped, removes
+  strongSwan's rule for table 220, and another there that charon doesn't own. Then networkd makes
+  `ikeward0`, an XFRM interface with the interface ID the SAs' policies take;
 - the tunnel comes up, and every check of `status` passes;
-- `install` run again plans nothing, and `--exit-code` exits 0. With `--all-steps`, it plans all
-  seven steps and exits 4. With the watchdog's timer disabled by hand, it plans and runs the step
-  that enables it alone, and exits 4;
+- `install` run again, with the `.p12` too, plans nothing, as both files give the same, and
+  `--exit-code` exits 0. With `--all-steps`, it plans all seven steps and exits 4. With the
+  watchdog's timer disabled by hand, it plans and runs the step that enables it alone, and exits 4;
 - `updown` routes both ranges through `ikeward0`, makes their floors and records them. The routing's
   unit made the floors of `--floor` alone before the tunnel first came up;
 - resolved sends a `*.example.test` lookup to the remote resolver, through the tunnel, and no
@@ -155,10 +155,12 @@ Where a step fails, the job prints charon's lines of the system's log.
 ## What ikeward reads of a profile
 
 To see what ikeward reads of a client profile, name its files in `IKEWARD_PROFILE` by their path
-without the extension, as `/root/vpnclient` for `/root/vpnclient.p12`. The test reads the `.p12`
-and the `.sswan`, and the `.mobileconfig` where there is one. It logs the server, the proposals,
-the certificate, the CA and the file it came from. It logs whether the `.p12` has a password, but
-no secret. It reads a `.p12`'s password from the file that `IKEWARD_PROFILE_PASSWORD_FILE` names.
+without the extension, as `/root/vpnclient` for `/root/vpnclient.sswan`. The test reads the
+`.sswan`, and the `.p12` and the `.mobileconfig` where there is one. It logs the server, the
+proposals, the certificate, the CA and the file each came from. It logs whether the `.p12` has a
+password, but no secret. Where the `.p12` and the `.sswan` both hold the key, it checks that they
+give the same key, certificate and CA. It reads a `.p12`'s password from the file that
+`IKEWARD_PROFILE_PASSWORD_FILE` names.
 
 ```sh
 IKEWARD_PROFILE=PATH/NAME go test -count=1 -v -run 'TestIssuedProfile$' ./internal/profile

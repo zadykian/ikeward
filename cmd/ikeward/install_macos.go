@@ -6,7 +6,7 @@ import (
 )
 
 // macOSInstallUse is install's usage on macOS, where a --floor is due.
-const macOSInstallUse = "install --p12 FILE --sswan FILE [--mobileconfig FILE] --dns ADDR\n" +
+const macOSInstallUse = "install --sswan FILE [--p12 FILE] [--mobileconfig FILE] --dns ADDR\n" +
 	"      --domain NAME... [--probe NAME] --floor CIDR... [--dry-run]\n" +
 	"      [--all-steps] [--exit-code]"
 
@@ -29,9 +29,12 @@ for uninstall. install removes those it listed but no longer writes.
 The profile's files are those ikev2setup.sh writes, named alike, each given
 by its path:
 
-  - --p12 FILE: NAME.p12, the client's key and certificate. NAME names the
-    files install writes;
-  - --sswan FILE: NAME.sswan, which names the VPN server and the proposals;
+  - --sswan FILE: NAME.sswan, which names the VPN server and the proposals, and
+    holds the client's key and certificate. NAME names the files install
+    writes;
+  - --p12 FILE: NAME.p12, the client's key and certificate. Optional: the
+    .sswan holds the same file in local.p12. Where both are given, this one is
+    read;
   - --mobileconfig FILE: NAME.mobileconfig, read only where neither the .p12
     nor the .sswan holds the CA. Leave it out otherwise.
 
