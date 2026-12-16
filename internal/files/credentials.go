@@ -38,7 +38,7 @@ func Credentials(sys OS, p *profile.Profile) ([]File, error) {
 	}
 	key, err := x509.MarshalPKCS8PrivateKey(p.Key)
 	if err != nil {
-		return nil, fmt.Errorf("cannot write the key of %s.p12: %w", p.Name, err)
+		return nil, fmt.Errorf("cannot write the key of %s: %w", p.KeyFile, err)
 	}
 	return []File{
 		{Path: dir + certDir + p.Name + "-cert.pem", Mode: public, Data: certificate(p.Certificate)},

@@ -150,18 +150,19 @@ func TestParse(t *testing.T) {
 			if test.password != "" && (!p.Password || asked != 1) {
 				t.Errorf("Password %t, asked %d times, want true and once", p.Password, asked)
 			}
-			checkProfile(t, p, i.pki, test.caFile)
+			checkProfile(t, p, i.pki, i.p12.Name, test.caFile)
 		})
 	}
 }
 
-// checkProfile checks what Parse read of a profile made of pki, with the CA from caFile.
-func checkProfile(t *testing.T, p *Profile, pki testPKI, caFile string) {
+// checkProfile checks what Parse read of a profile made of pki, with the key and the certificate
+// from keyFile, and the CA from caFile.
+func checkProfile(t *testing.T, p *Profile, pki testPKI, keyFile, caFile string) {
 	t.Helper()
 	got := []any{p.Name, p.Server, p.Port, p.RemoteID, p.LocalID, p.IKEProposals, p.ESPProposals,
-		p.CAFile}
+		p.KeyFile, p.CAFile}
 	want := []any{"client", "vpn.example.org", 500, "vpn.example.org", "", "aes256-sha256-modp2048",
-		"aes128gcm16", caFile}
+		"aes128gcm16", keyFile, caFile}
 	if !slices.Equal(got, want) {
 		t.Errorf("Parse read %q, want %q", got, want)
 	}
@@ -190,8 +191,9 @@ func TestSummary(t *testing.T) {
 		t.Errorf("Summary:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 
-	p.Password, p.CAFile, p.LocalID = true, "client.mobileconfig", "client@example.org"
-	want[2] = strings.Replace(want[2], "no password", "a password", 1)
+	p.Password, p.KeyFile, p.CAFile, p.LocalID = true, "client.P12", "client.mobileconfig",
+		"client@example.org"
+	want[2] = strings.Replace(want[2], "client.p12, which has no", "client.P12, which has a", 1)
 	want[3] = strings.Replace(want[3], "client.p12", "client.mobileconfig", 1)
 	want = append(want, "client identity client@example.org")
 	if got := p.Summary(); !slices.Equal(got, want) {

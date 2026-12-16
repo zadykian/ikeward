@@ -32,9 +32,10 @@ type Profile struct {
 	Key         crypto.Signer
 	Certificate *x509.Certificate
 	CA          *x509.Certificate
-	// Password is whether the .p12 has a password, and CAFile the file CA came from.
-	Password bool
-	CAFile   string
+	// Password is whether the .p12 has a password. KeyFile is the file that Key and Certificate came
+	// from, and CAFile the file CA came from.
+	Password        bool
+	KeyFile, CAFile string
 }
 
 // Password gives the .p12's password. Parse calls it at most once, when the .p12 has a password.
@@ -97,8 +98,8 @@ func (p *Profile) Summary() []string {
 	lines := []string{
 		fmt.Sprintf("server %s, port %d, identity %s", p.Server, p.Port, p.RemoteID),
 		fmt.Sprintf("proposals IKE %s, ESP %s", p.IKEProposals, p.ESPProposals),
-		fmt.Sprintf("certificate %s, valid until %s, from %s.p12, which has %s",
-			p.Certificate.Subject, p.Certificate.NotAfter.Format("2006-01-02"), p.Name, password),
+		fmt.Sprintf("certificate %s, valid until %s, from %s, which has %s",
+			p.Certificate.Subject, p.Certificate.NotAfter.Format("2006-01-02"), p.KeyFile, password),
 		fmt.Sprintf("CA %s, valid until %s, from %s",
 			p.CA.Subject, p.CA.NotAfter.Format("2006-01-02"), p.CAFile),
 	}
